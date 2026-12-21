@@ -1,0 +1,175 @@
+X3 Savegame-Kompatibilität (X3: Farnham's Legacy -> X3 Engine Rewrite / x3rw)
+=============================================================================
+Stand: 2026-12-13
+
+1. Vorgegebene Web-Quellen (auch in links.txt)
+----------------------------------------------
+- ModDB Download (x3rw v1.0, Commit f6e33559):
+  https://www.moddb.com/mods/x3-engine-rewrite/downloads/x3-engine-rewrite-v10-f6e33559
+  (Direkter Web-Abruf lieferte HTTP 403 / Bot-Schutz; dieselbe Build-Version f6e33559a liegt bereits lokal installiert vor.)
+
+- Egosoft-Forum-Thread "[MOD] x64 + DX12 + Ray Tracing + multithreading" von DIMOSUS:
+  https://forum.egosoft.com/viewtopic.php?p=5328398
+  Wichtige Infos aus dem Thread:
+  * Autor: DIMOSUS (rekonstruierte/neu geschriebene 64-Bit-C++-Engine mit DX12 Ultimate + Multithreading für X3AP 3.3 & X3FL 1.3 + Community Patch).
+  * TLaser-Klassen wurden von 32 auf 64 erhöht.
+  * FL-Änderungen: Schiffswerft-Upgrades (zusätzliche Laserklasse pro Waffengruppe auf einzelnen Schiffen) und Plot-Fixes (HUB, Terran Plot etc.).
+  * Verweis auf offizielle Entwickler-Tools & Dokumentation auf GitHub.
+
+- Reddit-Beiträge (ausgelesen via Browser-Canvas):
+  * https://www.reddit.com/r/X3TC/comments/1yj06bl/comment/19u0o2lp92msj/?context=3
+    (Hintergrund zur Engine-Rekonstruktion durch u/zx__spectrum = DIMOSUS.)
+  * https://www.reddit.com/r/X3TC/comments/1yj06bl/comment/19u285fb8xujp/
+    Aussage von DIMOSUS (u/zx__spectrum):
+    - Durch den Umstieg auf 64-Bit änderte sich das In-Memory-Layout der Skript-VM und große Teile der
+      kompilierten KC-Skripte (.obj) wurden überarbeitet (Bugfixes, Multi-Controller-Input etc.).
+    - Offizielle Empfehlung des Entwicklers: Ein Export-Skript im alten Spiel (MSCI) + Import-Skript
+      im neuen Spiel (mit x3-ai-modkit) bauen.
+
+2. Entdeckte & lokal geklonte GitHub-Repositories von DIMOSUS (aus dem Egosoft-Thread)
+---------------------------------------------------------------------------------------
+Alle vier Repositories wurden in Unterordner dieses Projekts geklont:
+- x3-ai-modkit\  (https://github.com/DIMOSUS/x3-ai-modkit)
+  Besonders relevante Dokumente:
+  * docs/savegames.md            - Offizielle Savegame-Kompatibilitätsregeln & Ladesequenz von x3rw
+  * docs/differences_from_vanilla.md - Vollständige Liste aller Unterschiede zwischen Vanilla X3FL und x3rw
+  * tools/x3files.py, tools/x3validate.py
+
+- x3kc\          (https://github.com/DIMOSUS/x3kc)
+  Besonders relevante Dateien:
+  * docs/kc.md                   - KC-Objektformat (STOR), PTCH-Tabellen, Feld-Stamps, "Mods and savegames"
+  * x3kc/kcsave.py               - Wie PTCH-Records, Build-IDs und Feld-Stamps beim Laden funktionieren
+  * x3kc/savecheck.py            - Prüfung von Return-Sites und Stack-Frames für Savegame-Kompatibilität
+  * x3kc/kcvm.py                 - VM-Emulator inkl. vm.migrate()
+
+- x3model\       (https://github.com/DIMOSUS/x3model - 3D-Modelle/Szenen <-> FBX)
+- x3wcx\         (https://github.com/DIMOSUS/x3wcx   - Total-Commander-Plugin für X3-Kataloge)
+
+3. Lokale Dateien & Analyse-Skripte
+-----------------------------------
+- Spielinstallation:
+  F:\Spiele\Steam\steamapps\common\X3 Terran Conflict\
+  * Stock-EXEs: X3FL.exe (24.05.2024), X3FLnosteam.exe (04.11.2021)
+  * Neue Engine (x3rw Build 2026-12-12, Commit f6e33559a):
+    - X3FL_x3.exe (9.9 MB)
+    - X3FL_x3_scriptdebug.exe (10.2 MB)
+    - addon2_mod\x3rw_README.txt
+    - addon2_mod\x3rw.log / x3rw_previous.log
+    - addon2_mod\01.cat / 01.dat (enthält x3rw-Overrides, u.a. L\x3story.obj Build 1806600000)
+    - addon2_mod\kcdbg\ (Debug-Symbole für x3rw-Skripte)
+  * Vanilla/Community-Patch-Daten: addon2\01.cat..07.cat (addon2\06.cat enthält Stock-L\x3story.obj Build 1722702842)
+
+- Savegames:
+  D:\Users\Pera\Documents\Egosoft\X3FL\save\
+  * Alte Spielstände (Stock X3FL + Community Patch): X01.sav .. X12.sav (~44-45 MB, alle Build 1722702842 / 0x66ae5bfa)
+  * Neuer Spielstand (x3rw):                         X13.sav (~13.8 MB, Build 1806600000 / 0x6bae8740)
+
+- Gespeicherte Analyse-Skripte & Dekompilierungen in analysis\:
+  * analysis\01_inspect_saves.py             - Header & Build-IDs aller X01..X13.sav
+  * analysis\02_diff_x3story.py              - Struktur-Diff Stock 1722702842 vs. x3rw 1806600000
+  * analysis\03_savecheck_and_tasks.py       - Return-Site-Check (initial)
+  * analysis\04_decompile_save_loader.ps1    - REA/Ghidra-Dekompilierung von X3FL_x3.exe
+  * analysis\05_show_decompiled.py           - Auslesen des Ghidra-Pseudocodes
+  * analysis\06_inspect_new_classes_and_chunks.py - Analyse Class 2399 & Savegame-Chunks
+  * analysis\07_fast_changed_methods.py      - Schneller Methoden-/Frame-Diff (9290 -> 9428 Methoden)
+  * analysis\08_inspect_save_stor.py         - STOR-Subsektionen-Analyse
+  * analysis\09_check_x02_tasks.py           - Binärformat der TASK-Sektion
+  * analysis\10_verify_all_save_pcs.py       - PC-Prüfung über alle 12 Saves
+  * analysis\11_verify_x02_pcs.py            - Schnelle PC-Prüfung für X02.sav (124/124 OK, 0 kaputt!)
+  * analysis\12_parse_full_stor.py           - Bytegenauer Parser XSA3 -> SYSB -> TIME -> STOR
+  * analysis\13_verify_obje_inst_b3d.py      - Bytegenauer Parser OBJE & INST#2 (EXACT=True in beiden!)
+  * analysis\14_verify_field_order_and_inits.py - Verifikation Feldreihenfolge (Root->Leaf) & Initialisierer
+  * analysis\15_verify_stor_counters.py      - Prüfung der 5 STOR-ID-Zähler
+  * analysis\decompiled\                     - Ghidra-JSONs für FUN_1401a20c0 (LoadGame), FUN_1401a2ba0 (X2_LoadSaveNames), FUN_1401a4110 (SaveGame)
+
+4. Verifizierte Kernergebnisse
+------------------------------
+A) Warum alte Saves abgelehnt werden (100 % durch Ghidra + Binäranalyse belegt):
+   1. X2_LoadSaveNames (FUN_1401a2ba0) liest Header + build_id und prüft FUN_140228b90(cache, "x3story", build_id).
+      Da x3rw's x3story.obj (Build 1806600000) nur PTCH-Einträge ab Build 1800000000 enthält, fehlt 1722702842
+      -> Menü zeigt "Incompatible save". Es gibt KEINEN hartcodierten 1800000000-Check in X3FL_x3.exe.
+   2. Selbst mit PTCH würden 3 neue x3rw-Elemente mit altem Default-Stamp 1619102703 (<= 1722702842) den Loader
+      aus dem Tritt bringen: Class 2399 (ShipPreview), Class 2004.f[102] (Ship-Mods), Class 2202.f[1] (MenuPlayer).
+   3. Weitere neue Felder (var[61], Class 306.f[2], 307.f[4..5], 400.f[25], 402.f[107], 500.f[25]) kamen hinzu.
+
+B) Überraschender Befund zum On-Disk-Binärformat:
+   - Das On-Disk-Format (XSA3 -> SYSB -> TIME -> STOR[STRG, ARRA#1, TABL#1, INST#1, ARRA#2, TABL#2, OBJE, INST#2, TASK] -> B3D -> ... -> /XSA)
+     ist zwischen X02.sav (Stock) und X13.sav (x3rw) strukturell IDENTISCH (alle Zellen 5 Bytes, Feldreihenfolge Root->Leaf).
+   - STRG-String-Pool in x3story.obj ist 100 % abwärtskompatibel (nur hinten angehängt).
+   - Keine einzige der 9.290 Methoden wurde entfernt; nur 5 wartefähige Methoden haben ihre Frame-Größe geändert.
+   - In X02.sav (15.771 laufende Tasks) mappen **124 von 124** nicht-null PCs & Return-Adressen zu 100 % fehlerfrei
+     auf identische Instruktionen & Stack-Frames in x3rw Build 1806600000 (0 kaputte PCs)!
+
+5. Konverter-Tool & Ergebnis
+----------------------------
+- Tool: x3fl_save_converter.py
+  Aufruf: python x3fl_save_converter.py <altes.sav> <neues.sav>
+- Durchgeführter Testlauf:
+  * Eingabe:  D:\Users\Pera\Documents\Egosoft\X3FL\save\X02.sav (Build 1722702842, unverändert!)
+  * Ausgabe:  D:\Users\Pera\Projects\x3 savegames\converted\X02_x3rw.sav (Build 1806600000, 47,2 MB)
+  * Statistik: 320 -> 321 statische Klassen, 10.134/451.379 Instanzen erweitert, 5 leere Arrays & 1 leere Tabelle
+               kollisionsfrei allokiert, 15.771 Task-PCs & 32.682 Return-Adressen remappt.
+  * Automatische Nachprüfung ([VERIFY]): 100 % bestanden.
+- Nächster Schritt: Praxistest im Spiel (Kopie von converted\X02_x3rw.sav z.B. als X13.sav testen und ggf.
+  addon2_mod\x3rw.log prüfen). Alternativ/ergänzend ist der vom Entwickler empfohlene In-Game-MSCI-Export/Import möglich.
+
+6. Vollständige Serialisierungs-Verifikation (Stock X3FL.exe vs. X3FL_x3.exe)
+-----------------------------------------------------------------------------
+Empfehlung von DIMOSUS (https://www.reddit.com/r/X3TC/comments/1yj06bl/comment/19u2b39y5s9np/):
+Konverter gegen die tatsächliche Serialisierungslogik BEIDER Engines verifizieren.
+
+Durchgeführt via Ghidra-Headless-Dekompilierung (analysis\decompiled\stock_x3fl\ vs. x3rw_x3fl\):
+- Alle 7 Sub-Loader/-Saver von LoadGame / SaveGame beider Engines 1-zu-1 verglichen:
+  1. Header (XSA3, SYSB, TIME): 100 % byte-identisch.
+  2. STOR (LoadVmState: 0x004bd050 vs. 0x1401ebe10 + vm_cell/vm_obje/vm_inst2/vm_task/vm_post):
+     * ENTDECKTER EDGE-CASE-BUG IN V1: In FUN_1401ec5b0 (vm_cell) belegen tag 0 (empty) und tag 4 nur 1 Byte
+       (ohne 4-Byte-Payload), alle übrigen Tags (1,2,3,8,9,10,11,13,14,15) belegen 5 Bytes.
+       -> In release\x3rw_save_converter.py auf exaktes zellweises Parsing umgestellt!
+     * ENGINE-INVARIANTE aus FUN_1401ed680 (vm_task): Jeder Task-PC muss auf Opcode 0x82 (native), jede
+       Stack-Return-Adresse (tag 3) auf 0x84..0x88 (call*) folgen -> fest in Konverter & [VERIFY] verankert.
+     * Prototype-Vererbung (negative cid in vm_inst2): explizit erkannt & sicher abgewiesen.
+  3. B3D (0x00493a30 vs. 0x1402b66f0): 100 % byte-identisch.
+  4. Sub3 (0x004b4f90 vs. 0x1402b9300): 100 % byte-identisch.
+  5. Sub4 / Galaxiekarte 24x20x6 Tore (0x00418510 vs. 0x1402b8c00): 100 % byte-identisch.
+  6. Sub5 / Universum inkl. Schiffe & Docks (0x00448bb0/0x00437670/0x00436ae0 vs. 0x1401a4a40/0x1402b3490/0x1402b3ca0):
+     100 % byte-identisch (alle Pointer werden als 32-Bit-IDs serialisiert; keine 64-Bit-Lasermasken auf Disk).
+  7. Sub6 / Cockpit (0x00420d30/0x00427800 vs. 0x1400a9580/0x1400a1f20): 100 % byte-identisch.
+  8. Sub7 / 32 Audio-Voices (0x004b7f30 vs. 0x140254d90) + /XSA: 100 % byte-identisch.
+
+- Bytecode-Audit aller neuen KC-Felder (analysis\19_audit_new_kc_fields.py & 21_check_new_field_code.py):
+  * g[61], Race.m25, PlayerRace.m107, InputMapper.m25, Ship.m116, MenuPlayer.m103: alle 100 % null-sicher / lazy-init.
+  * Patch(202) läuft beim Laden automatisch Patch26 & Patch27.
+  * Kleines semantisches Detail (harmlos): MerchantManager(306)::m2 (Schwarzmarkt-Warentabelle) wird in FL nur bei
+    Neustart (InitClient -> 306::Init) befüllt und startet daher in migrierten Saves als leere Tabelle {:} (exakt wie
+    bei x3rw's eigenem LoadVmState für ältere x3rw-Saves).
+
+- Verifikation & Release-Repo (D:\Users\Pera\Projects\x3 savegames\release\):
+  * 5 Unit-Tests in release\test_converter.py (inkl. synthetischem Save mit 1-Byte-Zellen tag 0/4): alle bestanden.
+  * Echte X3FL- und X3AP-Saves gegen strenge Invarianten geprüft: 100 % OK.
+
+7. Ursache & Bereinigung der Alt-Leaks im Spielstand (X01.sav)
+--------------------------------------------------------------
+- Root Cause #1 (100 % am Bytecode bewiesener Bug aus FL Community Patch addon2\06.cat, geerbt von x3rw FL addon2_mod\01.cat):
+  * In Conversations(312)::Load(filename) prüft das Ende der Methode (0x2acba8 in x3rw FL / 0x2a55d9 in FL Comm Patch):
+      0x2acba8: ldl 1       <-- BUG: liest lokale Variable 1 (= 0 nach SE_TableNext-Schleife) statt arg1 (ldl 10)!
+      0x2acbab: pushs "conversations"
+      0x2acbb0: ne          <-- 0 != "conversations" ist IMMER TRUE!
+      ...
+      0x2acbc7: ldl 10      <-- hier wird korrekt arg1 = "conversations" gelesen
+      0x2acbcd: setidx m4   <-- trägt "conversations" (STRG[154179]) fälschlich in m4 ein (auch in frischem X13.sav)!
+  * Auf jedem Spielstand-Laden ruft 0::_Restart -> 312::OnReload -> 312::Reinit auf:
+      1) 312::Reset() löscht korrekt die bisherigen 2.204 ConversationNode(313)-Knoten aus m0.
+      2) 312::Reinit() ruft Load("conversations") auf -> erzeugt 2.204 neue Knoten + Class-317-Instanzen in m0.
+      3) 312::Reinit() iteriert direkt danach über m4, findet dort "conversations" und ruft Load("conversations")
+         EIN ZWEITES MAL auf -> erzeugt weitere 2.204 Knoten und überschreibt alle 104 Keys in m0 OHNE delete!
+  * Ergebnis: +2.204 geleakte ConversationNode(313) (+ zugehörige CommScript(317), Arrays, Strings) bei JEDEM Laden!
+    (Empirisch bestätigt am Diff X02_x3rw.sav -> X01.sav: exakt 2.204 gelöscht, 4.408 neu angelegt = +2.204 netto!)
+- Root Cause #2 (ebenfalls im Bytecode bestätigt):
+  * CommandScriptRegistry(703)::SetGlobalCommScriptReplacement (0x13ff98) legt bei jedem Aufruf `new Class 317` an
+    und überschreibt den Tabellen-Eintrag ohne das alte Objekt zu löschen (leakt bei setup.*-Skripten pro Load).
+- Bereinigung via konservativem Mark-and-Sweep-GC (analysis\27_savegame_gc.py):
+  * Eingabe: X01.sav (unverändert) -> Ausgabe: converted\X01_cleaned.sav
+  * INST: 453.353 -> 88.283 (-365.070 / -80,5 %), ARRA: -365.108, STRG: -237.354
+  * Größe: 180,1 MB -> 136,0 MB unkomprimiert (-44,1 MB), 44,7 MB -> 37,0 MB komprimiert
+  * [VERIFY]: 0 dangling refs über alle Sektionen (OBJE, INST, ARRA, TABL, STRG, TASK), B3D../XSA unverändert.
+

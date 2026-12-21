@@ -1,0 +1,93 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Solution",
+      "type": "shell",
+      "command": "dotnet",
+      "args": ["build", "src/PeraSource.X3RWSavegameConverter.slnx"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Run Unit Tests",
+      "type": "shell",
+      "command": "dotnet",
+      "args": ["test", "--solution", "PeraSource.X3RWSavegameConverter.slnx"],
+      "options": {
+        "cwd": "${workspaceFolder}/src"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Publish Windows Native AOT (win-x64)",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "publish",
+        "src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj",
+        "-c",
+        "Release",
+        "-r",
+        "win-x64",
+        "-o",
+        "release/win-x64-aot"
+      ],
+      "dependsOn": ["Run Unit Tests"],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Publish Windows Normal (win-x64)",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "publish",
+        "src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj",
+        "-c",
+        "Release",
+        "-r",
+        "win-x64",
+        "-p:PublishAot=false",
+        "-p:SelfContained=true",
+        "-o",
+        "release/win-x64"
+      ],
+      "dependsOn": ["Run Unit Tests"],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Run GUI",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      }
+    }
+  ]
+}
+

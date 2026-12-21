@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<AssemblyName>X3RW-Savegame-Tool</AssemblyName>
+		<Title>X3 Engine Rewrite - Savegame Converter</Title>
+		<Version>1.0.0</Version>
+		<ApplicationIcon>..\PeraSource.X3RWSavegameConverter\Assets\app-icon.ico</ApplicationIcon>
+		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<PublishAot>true</PublishAot>
+		<TrimMode>link</TrimMode>
+		<CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Avalonia.Desktop" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\PeraSource.X3RW.SavegameConverter.Common\PeraSource.X3RW.SavegameConverter.Common.csproj" />
+		<ProjectReference Include="..\PeraSource.X3RWSavegameConverter.Logic\PeraSource.X3RWSavegameConverter.Logic.csproj" />
+		<ProjectReference Include="..\PeraSource.X3RWSavegameConverter\PeraSource.X3RWSavegameConverter.csproj" />
+	</ItemGroup>
+
+</Project>

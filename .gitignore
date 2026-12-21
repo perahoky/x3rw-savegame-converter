@@ -1,0 +1,23 @@
+# .NET / Visual Studio / MSBuild artifacts
+Builds/
+.vs/
+bin/
+obj/
+publish/
+release/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.binlog
+
+# Savegames & local scratch
+*.sav
+!src/PeraSource.X3RWSavegameConverter.Tests/TestData/**/*.sav
+*.bak
+temp/
+
+# OS files
+.DS_Store
+Thumbs.db

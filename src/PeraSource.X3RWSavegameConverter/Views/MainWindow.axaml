@@ -1,0 +1,345 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dialogHostAvalonia="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
+        xmlns:vm="using:PeraSource.X3RWSavegameConverter.ViewModels"
+        xmlns:behaviors="using:PeraSource.X3RWSavegameConverter.Behaviors"
+        x:Class="PeraSource.X3RWSavegameConverter.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True"
+        Title="{Binding WindowTitle}"
+        Icon="avares://PeraSource.X3RWSavegameConverter/Assets/app-icon.ico"
+        FontSize="12.5"
+        Width="1020"
+        Height="740"
+        MinWidth="820"
+        MinHeight="580"
+        behaviors:FileDropBehavior.Command="{Binding HandleDroppedFilesCommand}">
+
+    <Window.Styles>
+        <Style Selector="ListBox.save-list ListBoxItem">
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="MinHeight" Value="23" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppRowDivider}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="ListBox.save-list CheckBox">
+            <Setter Property="MinHeight" Value="18" />
+            <Setter Property="MinWidth" Value="18" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="CheckBox, RadioButton">
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button, ComboBox">
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Padding" Value="10,3" />
+        </Style>
+        <Style Selector="TextBlock.status-stock">
+            <Setter Property="Foreground" Value="{DynamicResource StatusReadyBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.status-x3rw">
+            <Setter Property="Foreground" Value="{DynamicResource StatusX3rwBrush}" />
+        </Style>
+        <Style Selector="TextBlock.status-native">
+            <Setter Property="Foreground" Value="{DynamicResource StatusNativeBrush}" />
+        </Style>
+        <Style Selector="TextBlock.status-error">
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.game-detected">
+            <Setter Property="Foreground" Value="{DynamicResource StatusReadyBrush}" />
+        </Style>
+        <Style Selector="TextBlock.game-missing">
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}" />
+        </Style>
+        <Style Selector="TextBlock.dialog-error">
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorBrush}" />
+        </Style>
+        <Style Selector="TextBlock.dialog-warning">
+            <Setter Property="Foreground" Value="{DynamicResource StatusNativeBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:MessageDialogViewModel">
+            <StackPanel Width="480" Margin="4" Spacing="12">
+                <TextBlock Text="{Binding IconText}"
+                           Classes.dialog-error="{Binding IsError}"
+                           Classes.dialog-warning="{Binding IsWarning}"
+                           FontWeight="Bold"
+                           FontSize="15" />
+                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                    <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5" />
+                </ScrollViewer>
+                <Button Content="OK"
+                        Classes="accent"
+                        Command="{Binding CloseCommand}"
+                        HorizontalAlignment="Right"
+                        MinWidth="88"
+                        IsDefault="True"
+                        IsCancel="True" />
+            </StackPanel>
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <dialogHostAvalonia:DialogHost Identifier="MainDialogHost"
+                                   CloseOnClickAway="False"
+                                   DialogMargin="16">
+    <Grid RowDefinitions="Auto,Auto,*,6,125" Margin="12,10">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,8">
+            <Image Grid.Column="0"
+                   Source="avares://PeraSource.X3RWSavegameConverter/Assets/app-icon.png"
+                   Width="36"
+                   Height="36"
+                   VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="X3 Engine Rewrite — Savegame Converter &amp; Repair"
+                           FontSize="15"
+                           FontWeight="Bold" />
+                <TextBlock Text="{Binding CompatibleText}"
+                           FontSize="11.5"
+                           Opacity="0.75"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Grid.Column="2"
+                       Text="Always creates a verified backup&#x0a;before modifying saves"
+                       FontSize="11"
+                       Opacity="0.75"
+                       TextAlignment="Right"
+                       VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Step 1: Game Folder -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource AppCardBackground}"
+                BorderBrush="{DynamicResource AppCardBorder}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,7"
+                Margin="0,0,0,8">
+            <StackPanel Spacing="4">
+                <TextBlock Text="1. X3: Terran Conflict Installation Folder (with x3rw installed)" FontWeight="SemiBold" FontSize="12" />
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                    <TextBox Grid.Column="0" Text="{Binding GameDir}" IsEnabled="{Binding !IsBusy}" PlaceholderText="Path to X3 Terran Conflict folder..." />
+                    <Button Grid.Column="1" Content="Scan" Command="{Binding ReloadGameDirCommand}" />
+                    <Button Grid.Column="2" Content="Browse..." IsEnabled="{Binding !IsBusy}" Command="{Binding BrowseGameDirCommand}" />
+                    <Button Grid.Column="3" Content="Auto-Detect" IsEnabled="{Binding !IsBusy}" Command="{Binding AutoDetectGameDirCommand}" />
+                </Grid>
+                <TextBlock Text="{Binding GameStatus}"
+                           Classes.game-detected="{Binding IsGameDetected}"
+                           Classes.game-missing="{Binding !IsGameDetected}"
+                           FontSize="11.5"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <!-- Upper Resizable Area: Step 2 (Savegame List) + Step 3 (Options & Actions) -->
+        <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="8" MinHeight="260">
+
+            <!-- Step 2: Savegames -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource AppCardBackground}"
+                    BorderBrush="{DynamicResource AppCardBorder}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,7"
+                    MinHeight="160">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                    <TextBlock Grid.Row="0"
+                               Text="2. Select Savegame(s) (or drag &amp; drop .sav files onto this window)"
+                               FontWeight="SemiBold"
+                               FontSize="12"
+                               VerticalAlignment="Center" />
+
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+                        <ComboBox Grid.Column="0"
+                                  ItemsSource="{Binding SaveLocations}"
+                                  SelectedItem="{Binding SelectedSaveLocation}"
+                                  IsEnabled="{Binding !IsBusy}"
+                                  HorizontalAlignment="Stretch"
+                                  PlaceholderText="Select or browse an X3 savegame folder...">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SaveFolderOption">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Path}" FontSize="11.5" Opacity="0.7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="1" Content="Browse..." IsEnabled="{Binding !IsBusy}" Command="{Binding BrowseSaveDirCommand}" />
+                        <Button Grid.Column="2" Content="Refresh" Command="{Binding RefreshSavesCommand}" />
+                    </Grid>
+
+                    <!-- Table Container (Header + Compact List) -->
+                    <Border Grid.Row="2"
+                            BorderBrush="{DynamicResource AppCardBorder}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            ClipToBounds="True">
+                        <Grid RowDefinitions="Auto,*">
+                            <!-- Column Headers -->
+                            <Border Grid.Row="0"
+                                    Background="{DynamicResource AppTableHeaderBackground}"
+                                    BorderBrush="{DynamicResource AppCardBorder}"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="6,3">
+                                <Grid ColumnDefinitions="28,150,130,75,185,*">
+                                    <CheckBox Grid.Column="0"
+                                              IsChecked="{Binding AreAllSelected}"
+                                              IsThreeState="False"
+                                              MinHeight="18"
+                                              MinWidth="18"
+                                              Padding="0"
+                                              VerticalAlignment="Center"
+                                              ToolTip.Tip="Select / deselect all savegames" />
+                                    <TextBlock Grid.Column="1" Text="File" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="Last Modified" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="3" Text="Size" FontWeight="SemiBold" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="4" Text="Sector" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="5" Text="Status" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <ListBox Grid.Row="1"
+                                     Classes="save-list"
+                                     ItemsSource="{Binding SaveRows}"
+                                     Background="Transparent"
+                                     BorderThickness="0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SaveRowViewModel">
+                                        <Grid ColumnDefinitions="28,150,130,75,185,*" VerticalAlignment="Center">
+                                            <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" ToolTip.Tip="{Binding Name}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Modified}" FontSize="11.5" VerticalAlignment="Center" Opacity="0.85" FontFamily="Consolas, Menlo, monospace" />
+                                            <TextBlock Grid.Column="3" Text="{Binding SizeDisplay}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,12,0" Opacity="0.85" FontFamily="Consolas, Menlo, monospace" />
+                                            <TextBlock Grid.Column="4" Text="{Binding Sector}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" ToolTip.Tip="{Binding Sector}" />
+                                            <TextBlock Grid.Column="5"
+                                                       Text="{Binding Status}"
+                                                       FontSize="12"
+                                                       Classes.status-stock="{Binding IsStock}"
+                                                       Classes.status-x3rw="{Binding IsX3rw}"
+                                                       Classes.status-native="{Binding IsNative}"
+                                                       Classes.status-error="{Binding IsError}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Status}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Step 3: Options & Actions -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource AppCardBackground}"
+                    BorderBrush="{DynamicResource AppCardBorder}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,7">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="3. Options &amp; Actions" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,2" />
+                    <RadioButton GroupName="OutputMode"
+                                 IsChecked="{Binding IsInPlaceMode}">
+                        <TextBlock Text="{Binding InPlaceOptionLabel}" FontSize="12" />
+                    </RadioButton>
+                    <RadioButton GroupName="OutputMode"
+                                 IsChecked="{Binding IsCopyMode}">
+                        <TextBlock Text="Write converted copy to a separate folder" FontSize="12" />
+                    </RadioButton>
+                    <CheckBox IsChecked="{Binding AlsoRepair}">
+                        <TextBlock Text="Also clean leaked objects (unused dialog/menu bloat) &amp; repair FL blackmarket wares (recommended)" FontSize="12" />
+                    </CheckBox>
+                    <CheckBox IsChecked="{Binding DryRun}">
+                        <TextBlock Text="Dry run only (check compatibility without writing)" FontSize="12" />
+                    </CheckBox>
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" ColumnSpacing="6" Margin="0,5,0,0">
+                        <Button Grid.Column="0"
+                                Content="Convert Selected Save(s) to x3rw"
+                                Classes="accent"
+                                Command="{Binding ConvertSelectedCommand}" />
+                        <Button Grid.Column="1"
+                                Content="Repair / Clean Selected x3rw Save(s)"
+                                Command="{Binding RepairSelectedCommand}" />
+                        <Button Grid.Column="2"
+                                Content="Open Backup Folder"
+                                Command="{Binding OpenBackupFolderCommand}" />
+                        <TextBlock Grid.Column="4"
+                                   Text="{Binding BusyText}"
+                                   FontSize="11.5"
+                                   IsVisible="{Binding IsBusy}"
+                                   VerticalAlignment="Center"
+                                   Opacity="0.8" />
+                        <ProgressBar Grid.Column="5"
+                                     Width="120"
+                                     IsIndeterminate="True"
+                                     IsVisible="{Binding IsBusy}"
+                                     VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Resizable Splitter between Savegame List / Options and Log Output -->
+        <GridSplitter Grid.Row="3"
+                      Height="6"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Center"
+                      ResizeDirection="Rows"
+                      Background="Transparent"
+                      Cursor="SizeNorthSouth">
+            <GridSplitter.Template>
+                <ControlTemplate>
+                    <Border Background="Transparent" Padding="0,2">
+                        <Border Height="2"
+                                Width="64"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                CornerRadius="1"
+                                Background="{DynamicResource AppSplitterBackground}" />
+                    </Border>
+                </ControlTemplate>
+            </GridSplitter.Template>
+        </GridSplitter>
+
+        <!-- Log Output -->
+        <Border Grid.Row="4"
+                Background="{DynamicResource AppCardBackground}"
+                BorderBrush="{DynamicResource AppCardBorder}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6"
+                MinHeight="72">
+            <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                <TextBlock Grid.Row="0" Text="Log Output" FontWeight="SemiBold" FontSize="12" />
+                <TextBox Grid.Row="1"
+                         Text="{Binding LogText}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Background="{DynamicResource AppLogBackground}"
+                         FontFamily="Consolas, Menlo, monospace"
+                         FontSize="11.5"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            </Grid>
+        </Border>
+
+    </Grid>
+    </dialogHostAvalonia:DialogHost>
+</Window>

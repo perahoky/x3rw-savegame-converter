@@ -1,0 +1,70 @@
+name: Release Windows Executables
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build & Run unit tests
+        working-directory: src
+        run: dotnet test --solution PeraSource.X3RWSavegameConverter.slnx -c Release
+      - name: Publish Windows Native AOT (win-x64)
+        run: >
+          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj
+          -c Release -r win-x64 -o release/win-x64-aot
+      - name: Publish Windows Normal (win-x64, self-contained)
+        run: >
+          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj
+          -c Release -r win-x64 -p:PublishAot=false -p:SelfContained=true -o release/win-x64
+      - name: Package artifacts & SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          Compress-Archive -Path release\win-x64-aot\* -DestinationPath release\X3RW-Savegame-Tool-win-x64-aot.zip -Force
+          Compress-Archive -Path release\win-x64\* -DestinationPath release\X3RW-Savegame-Tool-win-x64.zip -Force
+          $files = @("release\X3RW-Savegame-Tool-win-x64-aot.zip", "release\X3RW-Savegame-Tool-win-x64.zip")
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            "$h  $(Split-Path $f -Leaf)"
+          }
+          $lines | Out-File -Encoding ascii release\SHA256SUMS.txt
+          Get-Content release\SHA256SUMS.txt
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        shell: pwsh
+        run: |
+          $notes = @"
+          Standalone Windows builds for **X3 Engine Rewrite (x3rw) Savegame Converter & Repair Tool** (.NET 10 / Avalonia 12 — no .NET runtime installation required).
+
+          ### Compatible with
+          - **X3 Engine Rewrite 2026-12-14** (build ``1807700000``, commit ``66238bcd6`` — X3TC / X3AP / X3FL) & newer x3rw builds / KC mods.
+
+          ### Downloads
+          - **``X3RW-Savegame-Tool-win-x64-aot.zip``** — Native AOT build (instant startup, smallest footprint).
+          - **``X3RW-Savegame-Tool-win-x64.zip``** — Standard self-contained Windows build.
+          - **``SHA256SUMS.txt``** — File checksums
+          "@
+          if (gh release view $env:TAG_NAME 2>$null) {
+            gh release upload $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool-win-x64.zip release\SHA256SUMS.txt --clobber
+          } else {
+            gh release create $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool-win-x64.zip release\SHA256SUMS.txt --title "X3RW Savegame Converter $env:TAG_NAME" --notes $notes
+          }
+

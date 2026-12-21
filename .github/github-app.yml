@@ -1,0 +1,16 @@
+scripts:
+  - name: Run GUI
+    command: dotnet run --project src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj
+  - name: Build
+    command: dotnet build src/PeraSource.X3RWSavegameConverter.slnx
+  - name: Test
+    command: dotnet run --project src/PeraSource.X3RWSavegameConverter.Tests/PeraSource.X3RWSavegameConverter.Tests.csproj
+  - name: Publish Native AOT
+    command: dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -c Release -r win-x64 -o release/win-x64-aot
+  - name: Publish Normal
+    command: dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -c Release -r win-x64 -p:PublishAot=false -p:SelfContained=true -o release/win-x64
+  - name: Run Built .exe
+    command: .\release\win-x64-aot\X3RW-Savegame-Tool.exe
+  - name: Clean
+    command: dotnet clean src/PeraSource.X3RWSavegameConverter.slnx
+

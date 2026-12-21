@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run GUI (X3RW Savegame Tool)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Build Solution",
+      "program": "${workspaceFolder}/Builds/bin/PeraSource.X3RWSavegameConverter.Desktop/debug/X3RW-Savegame-Tool.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    },
+    {
+      "name": "Run CLI: convert --help",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Build Solution",
+      "program": "${workspaceFolder}/Builds/bin/PeraSource.X3RWSavegameConverter.Desktop/debug/X3RW-Savegame-Tool.dll",
+      "args": ["convert", "--help"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Run CLI: repair --help",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Build Solution",
+      "program": "${workspaceFolder}/Builds/bin/PeraSource.X3RWSavegameConverter.Desktop/debug/X3RW-Savegame-Tool.dll",
+      "args": ["repair", "--help"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ]
+}
+
