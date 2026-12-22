@@ -34,15 +34,15 @@ jobs:
       - name: Package artifacts & SHA256SUMS.txt
         shell: pwsh
         run: |
-          Compress-Archive -Path Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\win-x64-aot\* -DestinationPath release\X3RW-Savegame-Tool-win-x64-aot.zip -Force
-          Compress-Archive -Path Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\release-normal\* -DestinationPath release\X3RW-Savegame-Tool.zip -Force
-          $files = @("release\X3RW-Savegame-Tool-win-x64-aot.zip", "release\X3RW-Savegame-Tool.zip")
+          Compress-Archive -Path Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\win-x64-aot\* -DestinationPath Builds\X3RW-Savegame-Tool-win-x64-aot.zip -Force
+          Compress-Archive -Path Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\release-normal\* -DestinationPath Builds\X3RW-Savegame-Tool.zip -Force
+          $files = @("Builds\X3RW-Savegame-Tool-win-x64-aot.zip", "Builds\X3RW-Savegame-Tool.zip")
           $lines = foreach ($f in $files) {
             $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
             "$h  $(Split-Path $f -Leaf)"
           }
-          $lines | Out-File -Encoding ascii release\SHA256SUMS.txt
-          Get-Content release\SHA256SUMS.txt
+          $lines | Out-File -Encoding ascii Builds\SHA256SUMS.txt
+          Get-Content Builds\SHA256SUMS.txt
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -63,8 +63,8 @@ jobs:
           - **``SHA256SUMS.txt``** — File checksums
           "@
           if (gh release view $env:TAG_NAME 2>$null) {
-            gh release upload $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool.zip release\SHA256SUMS.txt --clobber
+            gh release upload $env:TAG_NAME Builds\X3RW-Savegame-Tool-win-x64-aot.zip Builds\X3RW-Savegame-Tool.zip Builds\SHA256SUMS.txt --clobber
           } else {
-            gh release create $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool.zip release\SHA256SUMS.txt --title "X3RW Savegame Converter $env:TAG_NAME" --notes $notes
+            gh release create $env:TAG_NAME Builds\X3RW-Savegame-Tool-win-x64-aot.zip Builds\X3RW-Savegame-Tool.zip Builds\SHA256SUMS.txt --title "X3RW Savegame Converter $env:TAG_NAME" --notes $notes
           }
 
