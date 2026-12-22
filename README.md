@@ -1,7 +1,6 @@
 # X3 Engine Rewrite (x3rw) Savegame Converter & Repair Tool
 
-> **Tool Version:** `v1.0.0`
-> **Compatible with:** [X3 Engine Rewrite](https://www.moddb.com/mods/x3-engine-rewrite) **`2026-12-14`** (build `1807700000`, commit `66238bcd6`) & `v1.0` (`1806600000`) — automatically adapts to newer x3rw builds and KC mods installed in `tc_mod\` / `addon_mod\` / `addon2_mod\`.
+> **Compatible with:** [X3 Engine Rewrite](https://www.moddb.com/mods/x3-engine-rewrite) **`2026-12-14`** `v1.0.1` (build `1807700000`, commit `66238bcd6`) & `v1.0` (`1806600000`) — automatically adapts to newer x3rw builds and KC mods installed in `tc_mod\` / `addon_mod\` / `addon2_mod\`.
 
 Convert your existing **X3: Farnham's Legacy (1.3 + Community Patch)** or **X3: Albion Prelude (3.3)** savegames so they load directly in **X3 Engine Rewrite** (`X3FL_x3.exe` / `X3AP_x3.exe`) instead of showing *"Incompatible save"*, and clean/repair or patch missing `9500` texts on **X3: Terran Conflict (3.4)**, **X3AP**, and **X3FL** saves.
 
