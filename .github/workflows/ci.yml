@@ -32,15 +32,14 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Publish Windows Native AOT (win-x64)
         run: >
-          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj
-          -c Release -r win-x64 -o release/win-x64-aot
+          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -p:PublishProfile=PublishAot
       - name: Verify executable exists
         shell: pwsh
         run: |
-          if (-not (Test-Path release\win-x64-aot\X3RW-Savegame-Tool.exe)) { exit 1 }
-          Get-ChildItem release\win-x64-aot | Select-Object Name, Length
+          if (-not (Test-Path Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\win-x64-aot\X3RW-Savegame-Tool.exe)) { exit 1 }
+          Get-ChildItem Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\win-x64-aot | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: windows-aot-x64
-          path: release/win-x64-aot/
+          path: Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\win-x64-aot/
 
