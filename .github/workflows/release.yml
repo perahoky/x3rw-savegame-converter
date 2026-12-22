@@ -27,10 +27,10 @@ jobs:
         run: dotnet test --solution PeraSource.X3RWSavegameConverter.slnx -c Release
       - name: Publish Windows Native AOT (win-x64)
         run: >
-          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -p:PublishProfile:PublishAot
+          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -p:PublishProfile=PublishAot
       - name: Publish Windows Normal
         run: >
-          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -p:PublishProfile:PublishNormal
+          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -p:PublishProfile=PublishNormal
       - name: Package artifacts & SHA256SUMS.txt
         shell: pwsh
         run: |
