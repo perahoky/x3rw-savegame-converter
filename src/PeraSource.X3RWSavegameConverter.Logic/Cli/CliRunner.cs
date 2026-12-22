@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.CommandLine;
 using System.IO;
@@ -26,16 +26,21 @@ public sealed class CliRunner : ICliRunner
 		IGameDiscoveryService discoveryService,
 		ISavegameWorkflowService workflowService)
 	{
-		this.converterService = converterService ?? throw new ArgumentNullException(nameof(converterService));
-		this.repairService = repairService ?? throw new ArgumentNullException(nameof(repairService));
-		this.discoveryService = discoveryService ?? throw new ArgumentNullException(nameof(discoveryService));
-		this.workflowService = workflowService ?? throw new ArgumentNullException(nameof(workflowService));
+		ArgumentNullException.ThrowIfNull(converterService);
+		ArgumentNullException.ThrowIfNull(repairService);
+		ArgumentNullException.ThrowIfNull(discoveryService);
+		ArgumentNullException.ThrowIfNull(workflowService);
+
+		this.converterService = converterService;
+		this.repairService = repairService;
+		this.discoveryService = discoveryService;
+		this.workflowService = workflowService;
 	}
 
 	public int Run(
 		IReadOnlyList<string> args,
 		bool hasConsole,
-		Action<string, FeedbackLevel>? dialogCallback = null,
+		Action<string, FeedbackLevelEnum>? dialogCallback = null,
 		ILogSink? log = null,
 		string appTitle = "X3RW Savegame Tool",
 		string appVersion = "1.0.0",
@@ -60,8 +65,9 @@ public sealed class CliRunner : ICliRunner
 			}
 			else
 			{
-				dialogCallback?.Invoke(ver, FeedbackLevel.Info);
+				dialogCallback?.Invoke(ver, FeedbackLevelEnum.Info);
 			}
+
 			return 0;
 		}
 
@@ -86,6 +92,20 @@ public sealed class CliRunner : ICliRunner
 		return InvokeCommand(root, args, hasConsole, dialogCallback, log);
 	}
 
+	public int RunConvert(IReadOnlyList<string> args, ILogSink? log = null)
+	{
+		log ??= ConsoleLogSink.Instance;
+		var cmd = this.BuildConvertCommand(log);
+		return InvokeCommand(cmd, args, hasConsole: true, dialogCallback: null, log);
+	}
+
+	public int RunRepair(IReadOnlyList<string> args, ILogSink? log = null)
+	{
+		log ??= ConsoleLogSink.Instance;
+		var cmd = this.BuildRepairCommand(log);
+		return InvokeCommand(cmd, args, hasConsole: true, dialogCallback: null, log);
+	}
+
 	private static bool IsDirectFileInvocation(IReadOnlyList<string> args)
 	{
 		if (args.Count == 0)
@@ -104,25 +124,11 @@ public sealed class CliRunner : ICliRunner
 		return args.All(static a => !string.IsNullOrEmpty(a) && !a.StartsWith('-'));
 	}
 
-	public int RunConvert(IReadOnlyList<string> args, ILogSink? log = null)
-	{
-		log ??= ConsoleLogSink.Instance;
-		var cmd = this.BuildConvertCommand(log);
-		return InvokeCommand(cmd, args, hasConsole: true, dialogCallback: null, log);
-	}
-
-	public int RunRepair(IReadOnlyList<string> args, ILogSink? log = null)
-	{
-		log ??= ConsoleLogSink.Instance;
-		var cmd = this.BuildRepairCommand(log);
-		return InvokeCommand(cmd, args, hasConsole: true, dialogCallback: null, log);
-	}
-
 	private static int InvokeCommand(
 		Command command,
 		IReadOnlyList<string> args,
 		bool hasConsole,
-		Action<string, FeedbackLevel>? dialogCallback,
+		Action<string, FeedbackLevelEnum>? dialogCallback,
 		ILogSink log)
 	{
 		using var outWriter = new StringWriter();
@@ -144,6 +150,7 @@ public sealed class CliRunner : ICliRunner
 			{
 				log.WriteLine(stdout);
 			}
+
 			if (!string.IsNullOrEmpty(stderr))
 			{
 				log.WriteError(stderr);
@@ -154,7 +161,7 @@ public sealed class CliRunner : ICliRunner
 			var combined = string.Join("\n", new[] { stdout, stderr }.Where(static s => !string.IsNullOrEmpty(s)));
 			if (!string.IsNullOrEmpty(combined))
 			{
-				dialogCallback(combined, exitCode == 0 ? FeedbackLevel.Info : FeedbackLevel.Error);
+				dialogCallback(combined, exitCode == 0 ? FeedbackLevelEnum.Info : FeedbackLevelEnum.Error);
 			}
 		}
 
@@ -199,7 +206,7 @@ public sealed class CliRunner : ICliRunner
 			var targetObjPath = parseResult.GetValue(targetObjOpt);
 			var inputs = parseResult.GetValue(inputsArg) ?? [];
 
-			SaveEdition? forcedEdition = null;
+			SaveEditionEnum? forcedEdition = null;
 			if (!string.IsNullOrWhiteSpace(editionStr))
 			{
 				if (!SaveEditionExtensions.TryParseCode(editionStr, out var parsedEd))
@@ -207,6 +214,7 @@ public sealed class CliRunner : ICliRunner
 					log.WriteError($"ERROR: Invalid --edition '{editionStr}' (expected tc, ap, or fl).");
 					return 2;
 				}
+
 				forcedEdition = parsedEd;
 			}
 
@@ -260,7 +268,7 @@ public sealed class CliRunner : ICliRunner
 	private int ExecuteConvert(
 		IReadOnlyList<string> inputs,
 		string? gameDir,
-		SaveEdition? forcedEdition,
+		SaveEditionEnum? forcedEdition,
 		string? outputDir,
 		bool checkOnly,
 		bool fixTexts,
@@ -274,6 +282,7 @@ public sealed class CliRunner : ICliRunner
 			log.WriteError("ERROR: Provide input .sav file(s).");
 			return 2;
 		}
+
 		if (checkOnly)
 		{
 			jobs.AddRange(inputs.Select(static inp => (inp, (string?)null)));
@@ -299,6 +308,7 @@ public sealed class CliRunner : ICliRunner
 				log.WriteError($"ERROR: Input file not found: {inp}");
 				return 2;
 			}
+
 			if (outp is not null && string.Equals(Path.GetFullPath(inp), Path.GetFullPath(outp), StringComparison.OrdinalIgnoreCase))
 			{
 				log.WriteError($"ERROR: Refusing to overwrite input file in place: {inp}");
@@ -316,6 +326,7 @@ public sealed class CliRunner : ICliRunner
 				{
 					log.WriteLine($"\n=== [{idx + 1}/{jobs.Count}] {Path.GetFileName(inp)} ===");
 				}
+
 				try
 				{
 					_ = this.converterService.FixX3rwTexts(inp, outp, edition: forcedEdition, checkOnly: checkOnly, log: log);
@@ -332,6 +343,7 @@ public sealed class CliRunner : ICliRunner
 				log.WriteError($"\nFinished with {failedFix} error(s) out of {jobs.Count} file(s).");
 				return 1;
 			}
+
 			return 0;
 		}
 
@@ -343,7 +355,7 @@ public sealed class CliRunner : ICliRunner
 			return 2;
 		}
 
-		var objCache = new Dictionary<(string ObjName, uint Build), (SaveEdition? Edition, KcObj BaseObj, KcObj TargetObj)>();
+		var objCache = new Dictionary<(string ObjName, uint Build), (SaveEditionEnum? Edition, KcObj BaseObj, KcObj TargetObj)>();
 		var failed = 0;
 
 		for (var idx = 0; idx < jobs.Count; idx++)
@@ -353,6 +365,7 @@ public sealed class CliRunner : ICliRunner
 			{
 				log.WriteLine($"\n=== [{idx + 1}/{jobs.Count}] {Path.GetFileName(inp)} ===");
 			}
+
 			try
 			{
 				var hdr = SerializedCellHelper.ReadSaveHeaderInfo(inp);
@@ -360,7 +373,7 @@ public sealed class CliRunner : ICliRunner
 				var cacheKey = (hdr.KcObjectName, hdr.BuildId);
 				if (!objCache.TryGetValue(cacheKey, out var cached))
 				{
-					SaveEdition? resolvedEd;
+					SaveEditionEnum? resolvedEd;
 					KcObj baseObj;
 					KcObj targetObj;
 					if (!string.IsNullOrWhiteSpace(baseObjPath) && !string.IsNullOrWhiteSpace(targetObjPath))
@@ -376,6 +389,7 @@ public sealed class CliRunner : ICliRunner
 						baseObj = !string.IsNullOrWhiteSpace(baseObjPath) ? new KcObj(File.ReadAllBytes(baseObjPath)) : bo;
 						targetObj = !string.IsNullOrWhiteSpace(targetObjPath) ? new KcObj(File.ReadAllBytes(targetObjPath)) : to;
 					}
+
 					cached = (resolvedEd, baseObj, targetObj);
 					objCache[cacheKey] = cached;
 				}
@@ -415,6 +429,7 @@ public sealed class CliRunner : ICliRunner
 			log.WriteError("ERROR: Provide input .sav file(s).");
 			return 2;
 		}
+
 		if (checkOnly)
 		{
 			jobs.AddRange(inputs.Select(static p => (p, (string?)null)));
@@ -434,6 +449,7 @@ public sealed class CliRunner : ICliRunner
 				log.WriteError("ERROR: Input and output paths are identical; use --in-place if you want backed-up in-place repair.");
 				return 2;
 			}
+
 			jobs.Add((inputs[0], inputs[1]));
 		}
 		else
@@ -450,6 +466,7 @@ public sealed class CliRunner : ICliRunner
 			{
 				log.WriteLine($"\n=== [{idx + 1}/{jobs.Count}] {Path.GetFileName(inp)} ===");
 			}
+
 			if (!File.Exists(inp))
 			{
 				log.WriteError($"ERROR: File not found: {inp}");
@@ -481,6 +498,7 @@ public sealed class CliRunner : ICliRunner
 						{
 							File.Delete(tmpPath);
 						}
+
 						throw;
 					}
 				}
@@ -491,6 +509,7 @@ public sealed class CliRunner : ICliRunner
 						var bak = this.repairService.MakeBackup(inp, backupDir);
 						log.WriteLine($"[BACKUP] Created verified backup: {bak}");
 					}
+
 					_ = this.repairService.RepairSave(inp, outp, runGc: runGc, fixBlackmarket: fixBlackmarket, checkOnly: false, log: log);
 				}
 			}

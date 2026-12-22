@@ -12,11 +12,96 @@ namespace PeraSource.X3RWSavegameConverter.Logic.Repair;
 
 public static class SavegameRepairer
 {
-	private sealed record StorIntegrityIndex(
-		HashSet<uint> StringIds,
-		Dictionary<uint, int> ArrayLengths,
-		HashSet<uint> TableIds,
-		HashSet<int> InstanceIds);
+	public static string MakeBackup(string srcPath, string? backupDir)
+	{
+		var absSrc = Path.GetFullPath(srcPath);
+		var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+		var baseName = Path.GetFileName(absSrc);
+		var targetDir = !string.IsNullOrWhiteSpace(backupDir)
+			? backupDir
+			: Path.GetDirectoryName(absSrc) ?? ".";
+		Directory.CreateDirectory(targetDir);
+
+		var dst = Path.Combine(targetDir, $"{baseName}.backup_{stamp}");
+		var counter = 1;
+		while (File.Exists(dst))
+		{
+			dst = Path.Combine(targetDir, $"{baseName}.backup_{stamp}_{counter}");
+			counter++;
+		}
+
+		File.Copy(absSrc, dst, overwrite: false);
+		var srcLen = new FileInfo(absSrc).Length;
+		var dstLen = new FileInfo(dst).Length;
+		if (dstLen != srcLen)
+		{
+			throw new IOException($"Backup size mismatch for '{dst}' ({dstLen} != {srcLen})");
+		}
+
+		return dst;
+	}
+
+	/// <summary>
+	/// Inspect and optionally repair a savegame. Returns true if any repairs were applied/needed.
+	/// </summary>
+	public static bool RepairSave(
+		string inPath,
+		string? outPath,
+		bool runGc = true,
+		bool fixBlackmarket = true,
+		bool checkOnly = false,
+		ILogSink? log = null)
+	{
+		log ??= NullLogSink.Instance;
+		log.WriteLine($"[1/5] Reading {inPath} ...");
+		var data = BigEndianBinary.ReadGzipAllBytes(inPath);
+		var inComp = new FileInfo(inPath).Length;
+
+		var parsed = ParseSaveForRepair(data, inPath);
+		log.WriteLine(
+			$"[2/5] Save: {Path.GetFileName(inPath)} | sector='{parsed.Sector}' | build={parsed.BuildId} | "
+			+ $"STRG={parsed.StrOrder.Count:N0}, ARRA={parsed.ArrOrder.Count:N0}, TABL={parsed.TabOrder.Count:N0}, "
+			+ $"INST={parsed.Inst2Order.Count:N0}, TASK={parsed.TaskRoots.Count:N0}");
+
+		var reach = runGc
+			? RunMarkAndSweepGc(data, parsed, log)
+			: new GcReachability(
+				new HashSet<int>(parsed.OidToCid.Keys),
+				new HashSet<uint>(parsed.ArrBodyRecs.Keys),
+				new HashSet<uint>(parsed.TabBodyRecs.Keys),
+				new HashSet<uint>(parsed.StrRecs.Keys),
+				0);
+
+		var needsBmFix = CheckBlackmarketFixNeeded(parsed, reach, fixBlackmarket, log);
+		var anythingToDo = reach.TotalDead > 0 || needsBmFix;
+		if (checkOnly)
+		{
+			log.WriteLine(anythingToDo
+				? "[CHECK] Repairs available (dry-run, no files written)."
+				: "[CHECK] Savegame is already clean (no repairs needed).");
+			return anythingToDo;
+		}
+
+		if (outPath is null)
+		{
+			throw new ArgumentNullException(nameof(outPath), "outPath is required when not in checkOnly mode.");
+		}
+
+		log.WriteLine("[4/5] Rebuilding & compressing repaired savegame ...");
+		var outBytes = RebuildRepairedSaveBytes(data, parsed, reach, needsBmFix);
+		BigEndianBinary.WriteGzipAllBytes(outPath, outBytes);
+		var outComp = new FileInfo(outPath).Length;
+
+		var msg = string.Create(
+			CultureInfo.InvariantCulture,
+			$"      Uncompressed: {data.Length / 1e6:F1} MB -> {outBytes.Length / 1e6:F1} MB ({(outBytes.Length - data.Length) / 1e6:+0.0;-0.0;+0.0} MB)\n      Compressed  : {inComp / 1e6:F1} MB -> {outComp / 1e6:F1} MB ({(outComp - inComp) / 1e6:+0.0;-0.0;+0.0} MB)");
+
+		log.WriteLine(msg);
+
+		log.WriteLine("[5/5] Verifying repaired savegame ...");
+		VerifySaveIntegrity(outPath, log);
+		return anythingToDo;
+	}
 
 	public static void VerifySaveIntegrity(string path, ILogSink? log = null)
 	{
@@ -48,6 +133,7 @@ public static class SavegameRepairer
 		{
 			p += 4 + checked((int)BigEndianBinary.ReadU32(data, p));
 		}
+
 		p += 16;
 		AssertTrue(BigEndianBinary.HasTag(data, p, "SYSB"u8), "Missing SYSB");
 		p += 28;
@@ -83,6 +169,7 @@ public static class SavegameRepairer
 			sids.Add(sid);
 			p += 8 + slen + 1;
 		}
+
 		return sids;
 	}
 
@@ -100,6 +187,7 @@ public static class SavegameRepairer
 			alens[aid] = alen > 0 ? alen : 0;
 			p += 12;
 		}
+
 		return alens;
 	}
 
@@ -115,6 +203,7 @@ public static class SavegameRepairer
 			tids.Add(BigEndianBinary.ReadU32(data, p));
 			p += 4;
 		}
+
 		return tids;
 	}
 
@@ -130,6 +219,7 @@ public static class SavegameRepairer
 			oids.Add(BigEndianBinary.ReadI32(data, p));
 			p += 4;
 		}
+
 		return oids;
 	}
 
@@ -212,8 +302,10 @@ public static class SavegameRepairer
 			{
 				AssertTrue(index.InstanceIds.Contains(thisObj), $"Dangling TASK this_obj {thisObj}");
 			}
+
 			p = VerifyCells(data, p, spNeg < 0 ? -spNeg : 0, index);
 		}
+
 		return nTasks;
 	}
 
@@ -228,6 +320,7 @@ public static class SavegameRepairer
 				q += 1;
 				continue;
 			}
+
 			if (!SerializedCellHelper.Is5ByteTag(tag))
 			{
 				throw new InvalidDataException($"Unknown cell tag 0x{tag:x2} at 0x{q:x}");
@@ -256,99 +349,8 @@ public static class SavegameRepairer
 				}
 			}
 		}
+
 		return q;
-	}
-
-	private sealed record ParsedRepairSave(
-		string Sector,
-		uint BuildId,
-		int StrgPos,
-		int ObjePos,
-		int Inst2Pos,
-		int TaskPos,
-		uint? BlackmarketTableId,
-		Dictionary<uint, (int Start, int End)> StrRecs,
-		List<uint> StrOrder,
-		Dictionary<uint, (int Start, int End)> ArrHdrRecs,
-		List<uint> ArrOrder,
-		List<uint> TabOrder,
-		List<int> Inst1Order,
-		Dictionary<uint, (int Start, int End, int CellsStart, int Len)> ArrBodyRecs,
-		List<uint> Arr2Order,
-		Dictionary<uint, (int Start, int End, int CellsStart, int NCells, uint Unk)> TabBodyRecs,
-		List<uint> Tab2Order,
-		List<(int CellsStart, int Nf)> ObjeCells,
-		Dictionary<int, uint> OidToCid,
-		Dictionary<int, (int Start, int End, int CellsStart, int Nf)> InstBodyRecs,
-		List<int> Inst2Order,
-		List<(int ThisObj, int CellsStart, int Nc)> TaskRoots);
-
-	private sealed record GcReachability(
-		HashSet<int> Instances,
-		HashSet<uint> Arrays,
-		HashSet<uint> Tables,
-		HashSet<uint> Strings,
-		int TotalDead);
-
-	/// <summary>
-	/// Inspect and optionally repair a savegame. Returns true if any repairs were applied/needed.
-	/// </summary>
-	public static bool RepairSave(
-		string inPath,
-		string? outPath,
-		bool runGc = true,
-		bool fixBlackmarket = true,
-		bool checkOnly = false,
-		ILogSink? log = null)
-	{
-		log ??= NullLogSink.Instance;
-		log.WriteLine($"[1/5] Reading {inPath} ...");
-		var data = BigEndianBinary.ReadGzipAllBytes(inPath);
-		var inComp = new FileInfo(inPath).Length;
-
-		var parsed = ParseSaveForRepair(data, inPath);
-		log.WriteLine(
-			$"[2/5] Save: {Path.GetFileName(inPath)} | sector='{parsed.Sector}' | build={parsed.BuildId} | "
-			+ $"STRG={parsed.StrOrder.Count:N0}, ARRA={parsed.ArrOrder.Count:N0}, TABL={parsed.TabOrder.Count:N0}, "
-			+ $"INST={parsed.Inst2Order.Count:N0}, TASK={parsed.TaskRoots.Count:N0}");
-
-		var reach = runGc
-			? RunMarkAndSweepGc(data, parsed, log)
-			: new GcReachability(
-				new HashSet<int>(parsed.OidToCid.Keys),
-				new HashSet<uint>(parsed.ArrBodyRecs.Keys),
-				new HashSet<uint>(parsed.TabBodyRecs.Keys),
-				new HashSet<uint>(parsed.StrRecs.Keys),
-				0);
-
-		var needsBmFix = CheckBlackmarketFixNeeded(parsed, reach, fixBlackmarket, log);
-		var anythingToDo = reach.TotalDead > 0 || needsBmFix;
-		if (checkOnly)
-		{
-			log.WriteLine(anythingToDo
-				? "[CHECK] Repairs available (dry-run, no files written)."
-				: "[CHECK] Savegame is already clean (no repairs needed).");
-			return anythingToDo;
-		}
-
-		if (outPath is null)
-		{
-			throw new ArgumentNullException(nameof(outPath), "outPath is required when not in checkOnly mode.");
-		}
-
-		log.WriteLine("[4/5] Rebuilding & compressing repaired savegame ...");
-		var outBytes = RebuildRepairedSaveBytes(data, parsed, reach, needsBmFix);
-		BigEndianBinary.WriteGzipAllBytes(outPath, outBytes);
-		var outComp = new FileInfo(outPath).Length;
-		log.WriteLine(
-			string.Create(
-				CultureInfo.InvariantCulture,
-				$"      Uncompressed: {data.Length / 1e6:F1} MB -> {outBytes.Length / 1e6:F1} MB ({(outBytes.Length - data.Length) / 1e6:+0.0;-0.0;+0.0} MB)\n"
-				+ $"      Compressed  : {inComp / 1e6:F1} MB -> {outComp / 1e6:F1} MB ({(outComp - inComp) / 1e6:+0.0;-0.0;+0.0} MB)"));
-
-		log.WriteLine("[5/5] Verifying repaired savegame ...");
-		VerifySaveIntegrity(outPath, log);
-		return anythingToDo;
 	}
 
 	private static ParsedRepairSave ParseSaveForRepair(byte[] data, string inPath)
@@ -358,6 +360,7 @@ public static class SavegameRepairer
 		{
 			throw new InvalidDataException($"'{inPath}' is not an XSA3 savegame");
 		}
+
 		p += 4;
 		var hdrStrs = new string[3];
 		for (var i = 0; i < 3; i++)
@@ -367,6 +370,7 @@ public static class SavegameRepairer
 			hdrStrs[i] = BigEndianBinary.ReadUtf8Lossy(data.AsSpan(p, n));
 			p += n;
 		}
+
 		var buildId = BigEndianBinary.ReadU32(data, p);
 		p += 16;
 		AssertTrue(BigEndianBinary.HasTag(data, p, "SYSB"u8), "Missing SYSB");
@@ -381,6 +385,7 @@ public static class SavegameRepairer
 		{
 			throw new InvalidDataException($"Unsupported STOR version {sver}");
 		}
+
 		p += 4;
 		p += 4 + checked((int)BigEndianBinary.ReadU32(data, p)) + 24;
 
@@ -633,14 +638,17 @@ public static class SavegameRepairer
 		{
 			MarkCells(cs, nf);
 		}
+
 		foreach (var (thisObj, cs, nc) in parsed.TaskRoots)
 		{
 			if (thisObj < 0 && allOids.Contains(thisObj) && reachInst.Add(thisObj))
 			{
 				qi.Enqueue(thisObj);
 			}
+
 			MarkCells(cs, nc);
 		}
+
 		foreach (var (oid, cid) in parsed.OidToCid)
 		{
 			if (!KnownBuilds.LeakCandidateClassIds.Contains(cid) && reachInst.Add(oid))
@@ -656,11 +664,13 @@ public static class SavegameRepairer
 				var (_, _, cs, nf) = parsed.InstBodyRecs[qi.Dequeue()];
 				MarkCells(cs, nf);
 			}
+
 			while (qa.Count > 0)
 			{
 				var (_, _, cs, alen) = parsed.ArrBodyRecs[qa.Dequeue()];
 				MarkCells(cs, alen);
 			}
+
 			while (qt.Count > 0)
 			{
 				var (_, _, cs, ncells, _) = parsed.TabBodyRecs[qt.Dequeue()];
@@ -798,35 +808,6 @@ public static class SavegameRepairer
 		return ms.ToArray();
 	}
 
-	public static string MakeBackup(string srcPath, string? backupDir)
-	{
-		var absSrc = Path.GetFullPath(srcPath);
-		var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-		var baseName = Path.GetFileName(absSrc);
-		var targetDir = !string.IsNullOrWhiteSpace(backupDir)
-			? backupDir
-			: Path.GetDirectoryName(absSrc) ?? ".";
-		Directory.CreateDirectory(targetDir);
-
-		var dst = Path.Combine(targetDir, $"{baseName}.backup_{stamp}");
-		var counter = 1;
-		while (File.Exists(dst))
-		{
-			dst = Path.Combine(targetDir, $"{baseName}.backup_{stamp}_{counter}");
-			counter++;
-		}
-
-		File.Copy(absSrc, dst, overwrite: false);
-		var srcLen = new FileInfo(absSrc).Length;
-		var dstLen = new FileInfo(dst).Length;
-		if (dstLen != srcLen)
-		{
-			throw new IOException($"Backup size mismatch for '{dst}' ({dstLen} != {srcLen})");
-		}
-
-		return dst;
-	}
-
 	private static void AssertTrue(bool condition, string message)
 	{
 		if (!condition)
@@ -834,4 +815,41 @@ public static class SavegameRepairer
 			throw new InvalidDataException($"Integrity check failed: {message}");
 		}
 	}
+
+	private sealed record ParsedRepairSave(
+		string Sector,
+		uint BuildId,
+		int StrgPos,
+		int ObjePos,
+		int Inst2Pos,
+		int TaskPos,
+		uint? BlackmarketTableId,
+		Dictionary<uint, (int Start, int End)> StrRecs,
+		List<uint> StrOrder,
+		Dictionary<uint, (int Start, int End)> ArrHdrRecs,
+		List<uint> ArrOrder,
+		List<uint> TabOrder,
+		List<int> Inst1Order,
+		Dictionary<uint, (int Start, int End, int CellsStart, int Len)> ArrBodyRecs,
+		List<uint> Arr2Order,
+		Dictionary<uint, (int Start, int End, int CellsStart, int NCells, uint Unk)> TabBodyRecs,
+		List<uint> Tab2Order,
+		List<(int CellsStart, int Nf)> ObjeCells,
+		Dictionary<int, uint> OidToCid,
+		Dictionary<int, (int Start, int End, int CellsStart, int Nf)> InstBodyRecs,
+		List<int> Inst2Order,
+		List<(int ThisObj, int CellsStart, int Nc)> TaskRoots);
+
+	private sealed record GcReachability(
+		HashSet<int> Instances,
+		HashSet<uint> Arrays,
+		HashSet<uint> Tables,
+		HashSet<uint> Strings,
+		int TotalDead);
+
+	private sealed record StorIntegrityIndex(
+		HashSet<uint> StringIds,
+		Dictionary<uint, int> ArrayLengths,
+		HashSet<uint> TableIds,
+		HashSet<int> InstanceIds);
 }

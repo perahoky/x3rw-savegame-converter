@@ -1,8 +1,8 @@
 namespace PeraSource.X3RW.SavegameConverter.Common.Models;
 
-public enum FeedbackLevel
+public enum SaveEditionEnum
 {
-	Info,
-	Warning,
-	Error,
+	TC,
+	AP,
+	FL,
 }

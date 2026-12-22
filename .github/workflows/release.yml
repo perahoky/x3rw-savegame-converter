@@ -27,18 +27,16 @@ jobs:
         run: dotnet test --solution PeraSource.X3RWSavegameConverter.slnx -c Release
       - name: Publish Windows Native AOT (win-x64)
         run: >
-          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj
-          -c Release -r win-x64 -o release/win-x64-aot
-      - name: Publish Windows Normal (win-x64, self-contained)
+          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -p:PublishProfile:PublishAot
+      - name: Publish Windows Normal
         run: >
-          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj
-          -c Release -r win-x64 -p:PublishAot=false -p:SelfContained=true -o release/win-x64
+          dotnet publish src/PeraSource.X3RWSavegameConverter.Desktop/PeraSource.X3RWSavegameConverter.Desktop.csproj -p:PublishProfile:PublishNormal
       - name: Package artifacts & SHA256SUMS.txt
         shell: pwsh
         run: |
-          Compress-Archive -Path release\win-x64-aot\* -DestinationPath release\X3RW-Savegame-Tool-win-x64-aot.zip -Force
-          Compress-Archive -Path release\win-x64\* -DestinationPath release\X3RW-Savegame-Tool-win-x64.zip -Force
-          $files = @("release\X3RW-Savegame-Tool-win-x64-aot.zip", "release\X3RW-Savegame-Tool-win-x64.zip")
+          Compress-Archive -Path Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\win-x64-aot\* -DestinationPath release\X3RW-Savegame-Tool-win-x64-aot.zip -Force
+          Compress-Archive -Path Builds\publish\PeraSource.X3RWSavegameConverter.Desktop\release-normal\* -DestinationPath release\X3RW-Savegame-Tool.zip -Force
+          $files = @("release\X3RW-Savegame-Tool-win-x64-aot.zip", "release\X3RW-Savegame-Tool.zip")
           $lines = foreach ($f in $files) {
             $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
             "$h  $(Split-Path $f -Leaf)"
@@ -52,19 +50,21 @@ jobs:
         shell: pwsh
         run: |
           $notes = @"
-          Standalone Windows builds for **X3 Engine Rewrite (x3rw) Savegame Converter & Repair Tool** (.NET 10 / Avalonia 12 — no .NET runtime installation required).
+          Standalone Windows builds for **X3 Engine Rewrite (x3rw) Savegame Converter & Repair Tool** (.NET 10 / Avalonia 12).
+          
+          Win-x64-aot does not require .NET runtime installation.
 
           ### Compatible with
           - **X3 Engine Rewrite 2026-12-14** (build ``1807700000``, commit ``66238bcd6`` — X3TC / X3AP / X3FL) & newer x3rw builds / KC mods.
 
           ### Downloads
           - **``X3RW-Savegame-Tool-win-x64-aot.zip``** — Native AOT build (instant startup, smallest footprint).
-          - **``X3RW-Savegame-Tool-win-x64.zip``** — Standard self-contained Windows build.
+          - **``X3RW-Savegame-Tool.zip``** — Standard Windows build with framework dependency.
           - **``SHA256SUMS.txt``** — File checksums
           "@
           if (gh release view $env:TAG_NAME 2>$null) {
-            gh release upload $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool-win-x64.zip release\SHA256SUMS.txt --clobber
+            gh release upload $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool.zip release\SHA256SUMS.txt --clobber
           } else {
-            gh release create $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool-win-x64.zip release\SHA256SUMS.txt --title "X3RW Savegame Converter $env:TAG_NAME" --notes $notes
+            gh release create $env:TAG_NAME release\X3RW-Savegame-Tool-win-x64-aot.zip release\X3RW-Savegame-Tool.zip release\SHA256SUMS.txt --title "X3RW Savegame Converter $env:TAG_NAME" --notes $notes
           }
 

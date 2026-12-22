@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using PeraSource.X3RW.SavegameConverter.Common.Logging;
 using PeraSource.X3RW.SavegameConverter.Common.Models;
@@ -10,7 +10,7 @@ public interface ICliRunner
 	int Run(
 		IReadOnlyList<string> args,
 		bool hasConsole,
-		Action<string, FeedbackLevel>? dialogCallback = null,
+		Action<string, FeedbackLevelEnum>? dialogCallback = null,
 		ILogSink? log = null,
 		string appTitle = "X3RW Savegame Tool",
 		string appVersion = "1.0.0",

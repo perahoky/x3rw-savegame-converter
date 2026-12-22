@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Input;
@@ -9,9 +9,7 @@ namespace PeraSource.X3RWSavegameConverter.Behaviors;
 public static class FileDropBehavior
 {
 	public static readonly AttachedProperty<ICommand?> CommandProperty =
-		AvaloniaProperty.RegisterAttached<InputElement, ICommand?>(
-			"Command",
-			typeof(FileDropBehavior));
+		AvaloniaProperty.RegisterAttached<InputElement, ICommand?>("Command", typeof(FileDropBehavior));
 
 	static FileDropBehavior()
 	{

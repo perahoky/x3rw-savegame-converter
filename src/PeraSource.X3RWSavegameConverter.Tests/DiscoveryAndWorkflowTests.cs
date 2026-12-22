@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -31,6 +31,7 @@ public sealed class DiscoveryAndWorkflowTests
 		Assert.IsNotNull(services.GetRequiredService<ISavegameWorkflowService>());
 		Assert.IsNotNull(services.GetRequiredService<ICliRunner>());
 	}
+
 	[TestMethod]
 	public void ParseSteamLibraryVdf_ExtractsAllLibraryPaths()
 	{
@@ -54,11 +55,11 @@ public sealed class DiscoveryAndWorkflowTests
 	public void ClassifySaveAndScanFolder_HandlesX3rwModAndCorruptFiles()
 	{
 		var classifyDir = TestFixtures.GetPath("Saves", "Classify");
-		var rows = GameDiscovery.ScanSaveFolder(classifyDir, new Dictionary<SaveEdition, EditionInfo>());
+		var rows = GameDiscovery.ScanSaveFolder(classifyDir, new Dictionary<SaveEditionEnum, EditionInfo>());
 		Assert.HasCount(3, rows);
 		Assert.AreEqual("Already x3rw (v1.0)", rows[0].Status);
 		Assert.AreEqual("Already x3rw (+ KC mod)", rows[1].Status);
-		Assert.AreEqual(SaveKind.Error, rows[2].Kind);
+		Assert.AreEqual(SaveKindEnum.Error, rows[2].Kind);
 	}
 
 	[TestMethod]
@@ -82,7 +83,7 @@ public sealed class DiscoveryAndWorkflowTests
 			var original = BigEndianBinary.ReadGzipAllBytes(sav);
 
 			string? dialogMsg = null;
-			FeedbackLevel? dialogLevel = null;
+			FeedbackLevelEnum? dialogLevel = null;
 			var rc = cliRunner.Run(
 				[sav],
 				hasConsole: false,
@@ -94,7 +95,7 @@ public sealed class DiscoveryAndWorkflowTests
 				log: NullLogSink.Instance);
 
 			Assert.AreEqual(0, rc);
-			Assert.AreEqual(FeedbackLevel.Info, dialogLevel);
+			Assert.AreEqual(FeedbackLevelEnum.Info, dialogLevel);
 			Assert.IsNotNull(dialogMsg);
 			Assert.Contains("[OK]", dialogMsg);
 
@@ -127,7 +128,7 @@ public sealed class DiscoveryAndWorkflowTests
 			var dialogCalled = false;
 			var rc = workflowService.ProcessDirectSavePaths(
 				[sav],
-				editions: new Dictionary<SaveEdition, EditionInfo>(),
+				editions: new Dictionary<SaveEditionEnum, EditionInfo>(),
 				showDialog: false,
 				dialogCallback: (_, _) => dialogCalled = true,
 				log: NullLogSink.Instance);
@@ -163,10 +164,10 @@ public sealed class DiscoveryAndWorkflowTests
 			var missing = Path.Combine(tmp, "MISSING.sav");
 
 			string? capturedMsg = null;
-			FeedbackLevel? capturedLevel = null;
+			FeedbackLevelEnum? capturedLevel = null;
 			var rc = workflowService.ProcessDirectSavePaths(
 				[sav, missing],
-				editions: new Dictionary<SaveEdition, EditionInfo>(),
+				editions: new Dictionary<SaveEditionEnum, EditionInfo>(),
 				showDialog: true,
 				dialogCallback: (msg, level) =>
 				{
@@ -179,7 +180,7 @@ public sealed class DiscoveryAndWorkflowTests
 			Assert.IsNotNull(capturedMsg);
 			Assert.Contains("[OK]", capturedMsg);
 			Assert.Contains("[ERROR]", capturedMsg);
-			Assert.AreEqual(FeedbackLevel.Warning, capturedLevel);
+			Assert.AreEqual(FeedbackLevelEnum.Warning, capturedLevel);
 		}
 		finally
 		{
@@ -200,16 +201,16 @@ public sealed class DiscoveryAndWorkflowTests
 
 			var tcBase = TestFixtures.LoadKcObj("tc_base_1510657421.obj");
 			var tcTarget = TestFixtures.LoadKcObj("tc_target_1801100000.obj");
-			var editions = new Dictionary<SaveEdition, EditionInfo>
+			var editions = new Dictionary<SaveEditionEnum, EditionInfo>
 			{
-				[SaveEdition.Tc] = new EditionInfo(SaveEdition.Tc, "base", tcBase, "target", tcTarget),
+				[SaveEditionEnum.TC] = new EditionInfo(SaveEditionEnum.TC, "base", tcBase, "target", tcTarget),
 			};
 
 			Assert.Contains("X3: Terran Conflict", GameDiscovery.FormatDetectedEditions(editions));
 
 			var sav = TestFixtures.CopySaveToTemp("text9500_tc_missing.sav", tmp, "X01.sav");
 			var row = GameDiscovery.ClassifySave(sav, editions);
-			Assert.AreEqual(SaveKind.NativeTc, row.Kind);
+			Assert.AreEqual(SaveKindEnum.NativeTc, row.Kind);
 			Assert.Contains("Native x3rw compatible", row.Status);
 
 			var rc = workflowService.ProcessDirectSavePaths([sav], editions: editions, showDialog: false, log: NullLogSink.Instance);
@@ -242,7 +243,7 @@ public sealed class DiscoveryAndWorkflowTests
 			vm.SaveDir = tmp;
 			await vm.OpenBackupFolderCommand.ExecuteAsync(null);
 
-			Assert.AreEqual(FeedbackLevel.Error, fakeUi.LastLevel);
+			Assert.AreEqual(FeedbackLevelEnum.Error, fakeUi.LastLevel);
 			Assert.IsNotNull(fakeUi.LastMessage);
 			Assert.Contains("UnauthorizedAccessException", fakeUi.LastMessage);
 			Assert.Contains("Access to backup folder denied", fakeUi.LastMessage);
@@ -256,12 +257,13 @@ public sealed class DiscoveryAndWorkflowTests
 	private sealed class FailingOpenFolderUiService : IUiInteractionService
 	{
 		public string? LastMessage { get; private set; }
-		public FeedbackLevel? LastLevel { get; private set; }
+
+		public FeedbackLevelEnum? LastLevel { get; private set; }
 
 		public Task<string?> PickFolderAsync(string title, string? initialDirectory = null) =>
 			Task.FromResult<string?>(null);
 
-		public Task ShowMessageAsync(string title, string message, FeedbackLevel level = FeedbackLevel.Info)
+		public Task ShowMessageAsync(string title, string message, FeedbackLevelEnum level = FeedbackLevelEnum.Info)
 		{
 			this.LastMessage = message;
 			this.LastLevel = level;

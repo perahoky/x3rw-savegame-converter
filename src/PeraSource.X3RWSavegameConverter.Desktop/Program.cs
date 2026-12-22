@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +44,9 @@ internal static class Program
 		}
 	}
 
+	public static AppBuilder BuildAvaloniaApp() =>
+		BuildAvaloniaApp(ConfigureServices());
+
 	private static void RegisterGlobalExceptionHandlers()
 	{
 		AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -57,7 +60,7 @@ internal static class Program
 				WindowsNativeInterop.ShowMessageBox(
 					AppMetadata.AppTitle,
 					$"An unhandled error occurred:\n\n{e.ExceptionObject}",
-					FeedbackLevel.Error);
+					FeedbackLevelEnum.Error);
 			}
 		};
 
@@ -80,7 +83,7 @@ internal static class Program
 			// Ignore if no console is attached
 		}
 
-		WindowsNativeInterop.ShowMessageBox(AppMetadata.AppTitle, details, FeedbackLevel.Error);
+		WindowsNativeInterop.ShowMessageBox(AppMetadata.AppTitle, details, FeedbackLevelEnum.Error);
 	}
 
 	private static ServiceProvider ConfigureServices()
@@ -93,9 +96,6 @@ internal static class Program
 			AppMetadata.CompatibleX3rwText));
 		return services.BuildServiceProvider();
 	}
-
-	public static AppBuilder BuildAvaloniaApp() =>
-		BuildAvaloniaApp(ConfigureServices());
 
 	private static AppBuilder BuildAvaloniaApp(IServiceProvider services) =>
 		AppBuilder.Configure(() => new App(services))

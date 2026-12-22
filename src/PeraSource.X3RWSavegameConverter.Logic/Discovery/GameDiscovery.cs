@@ -14,9 +14,6 @@ namespace PeraSource.X3RWSavegameConverter.Logic.Discovery;
 
 public static partial class GameDiscovery
 {
-	[GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.CultureInvariant)]
-	private static partial Regex SteamLibraryPathRegex();
-
 	public static IReadOnlyList<string> ParseSteamLibraryPaths(string steamRoot)
 	{
 		var libs = new List<string> { steamRoot };
@@ -145,15 +142,15 @@ public static partial class GameDiscovery
 		return $"build {buildId}";
 	}
 
-	public static Dictionary<SaveEdition, string> GuessSaveDirs()
+	public static Dictionary<SaveEditionEnum, string> GuessSaveDirs()
 	{
 		var docs = DetectDocumentsDir();
-		var found = new Dictionary<SaveEdition, string>();
-		var pairs = new (SaveEdition Edition, string Subdir)[]
+		var found = new Dictionary<SaveEditionEnum, string>();
+		var pairs = new (SaveEditionEnum Edition, string Subdir)[]
 		{
-			(SaveEdition.Fl, "X3FL"),
-			(SaveEdition.Ap, "X3AP"),
-			(SaveEdition.Tc, "X3TC"),
+			(SaveEditionEnum.FL, "X3FL"),
+			(SaveEditionEnum.AP, "X3AP"),
+			(SaveEditionEnum.TC, "X3TC"),
 		};
 
 		foreach (var (ed, sub) in pairs)
@@ -168,17 +165,17 @@ public static partial class GameDiscovery
 		return found;
 	}
 
-	public static (SaveEdition Edition, KcObj BaseObject, KcObj TargetObject) ResolveEditionObjects(
+	public static (SaveEditionEnum Edition, KcObj BaseObject, KcObj TargetObject) ResolveEditionObjects(
 		string gameDir,
 		string objName,
 		uint saveBuild,
-		SaveEdition? forcedEdition,
+		SaveEditionEnum? forcedEdition,
 		ILogSink? log = null)
 	{
 		log ??= NullLogSink.Instance;
 		var editions = forcedEdition is not null
 			? new[] { forcedEdition.Value }
-			: new[] { SaveEdition.Fl, SaveEdition.Ap, SaveEdition.Tc };
+			: new[] { SaveEditionEnum.FL, SaveEditionEnum.AP, SaveEditionEnum.TC };
 
 		var loaded = new List<EditionInfo>();
 		foreach (var ed in editions)
@@ -228,15 +225,15 @@ public static partial class GameDiscovery
 			+ "If this save was made with a KC mod (custom x3story.obj), pass it with --base-obj.");
 	}
 
-	public static Dictionary<SaveEdition, EditionInfo> InspectGameDir(string? gameDir)
+	public static Dictionary<SaveEditionEnum, EditionInfo> InspectGameDir(string? gameDir)
 	{
-		var found = new Dictionary<SaveEdition, EditionInfo>();
+		var found = new Dictionary<SaveEditionEnum, EditionInfo>();
 		if (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir))
 		{
 			return found;
 		}
 
-		foreach (var ed in new[] { SaveEdition.Fl, SaveEdition.Ap, SaveEdition.Tc })
+		foreach (var ed in new[] { SaveEditionEnum.FL, SaveEditionEnum.AP, SaveEditionEnum.TC })
 		{
 			var (stockSub, modSub) = ed.GetDirectories();
 			var stockDir = string.IsNullOrEmpty(stockSub) ? gameDir : Path.Combine(gameDir, stockSub);
@@ -269,10 +266,10 @@ public static partial class GameDiscovery
 		return found;
 	}
 
-	public static string FormatDetectedEditions(IReadOnlyDictionary<SaveEdition, EditionInfo> editions)
+	public static string FormatDetectedEditions(IReadOnlyDictionary<SaveEditionEnum, EditionInfo> editions)
 	{
 		var parts = new List<string>();
-		foreach (var ed in new[] { SaveEdition.Tc, SaveEdition.Ap, SaveEdition.Fl })
+		foreach (var ed in new[] { SaveEditionEnum.TC, SaveEditionEnum.AP, SaveEditionEnum.FL })
 		{
 			if (!editions.TryGetValue(ed, out var info))
 			{
@@ -286,7 +283,7 @@ public static partial class GameDiscovery
 		return "Detected: " + string.Join("  |  ", parts);
 	}
 
-	public static SaveRow ClassifySave(string path, IReadOnlyDictionary<SaveEdition, EditionInfo> editions)
+	public static SaveRow ClassifySave(string path, IReadOnlyDictionary<SaveEditionEnum, EditionInfo> editions)
 	{
 		var name = Path.GetFileName(path);
 		var modified = "—";
@@ -310,7 +307,7 @@ public static partial class GameDiscovery
 				null,
 				"?",
 				$"Unreadable ({exc.Message})",
-				SaveKind.Error);
+				SaveKindEnum.Error);
 		}
 
 		// Already an x3rw save (release or x3rw + KC mod)
@@ -333,7 +330,7 @@ public static partial class GameDiscovery
 				hdr.BuildId,
 				hdr.KcObjectName,
 				status,
-				SaveKind.X3rw);
+				SaveKindEnum.X3rw);
 		}
 
 		// Check if stock TC/AP/FL save or natively PTCH-compatible
@@ -378,10 +375,10 @@ public static partial class GameDiscovery
 			hdr.BuildId,
 			hdr.KcObjectName,
 			$"Unsupported / custom KC mod (build {hdr.BuildId})",
-			SaveKind.Unknown);
+			SaveKindEnum.Unknown);
 	}
 
-	public static List<SaveRow> ScanSaveFolder(string? saveDir, IReadOnlyDictionary<SaveEdition, EditionInfo> editions)
+	public static List<SaveRow> ScanSaveFolder(string? saveDir, IReadOnlyDictionary<SaveEditionEnum, EditionInfo> editions)
 	{
 		if (string.IsNullOrWhiteSpace(saveDir) || !Directory.Exists(saveDir))
 		{
@@ -393,4 +390,7 @@ public static partial class GameDiscovery
 			.Select(p => ClassifySave(p, editions))
 			.ToList();
 	}
+
+	[GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.CultureInvariant)]
+	private static partial Regex SteamLibraryPathRegex();
 }

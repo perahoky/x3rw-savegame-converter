@@ -5,6 +5,9 @@ root = true
 [*.cs]
 
 #### Core EditorConfig Options ####
+charset = utf-8-bom
+
+trim_trailing_whitespace = true
 
 # Indentation and spacing
 indent_size = 4
@@ -29,7 +32,7 @@ dotnet_search_reference_assemblies = true
 
 # Organize usings
 dotnet_separate_import_directive_groups = false
-dotnet_sort_system_directives_first = false
+dotnet_sort_system_directives_first = true
 file_header_template = unset
 
 # this. and Me. preferences
@@ -83,7 +86,7 @@ dotnet_code_quality_unused_parameters = non_public
 dotnet_remove_unnecessary_suppression_exclusions = none
 
 # New line preferences
-dotnet_style_allow_multiple_blank_lines_experimental = true
+dotnet_style_allow_multiple_blank_lines_experimental = false
 dotnet_style_allow_statement_immediately_after_block_experimental = true
 
 #### C# Coding Conventions ####
@@ -150,7 +153,7 @@ csharp_style_unused_value_assignment_preference = discard_variable
 csharp_style_unused_value_expression_statement_preference = discard_variable
 
 # 'using' directive preferences
-csharp_using_directive_placement = outside_namespace:warning
+csharp_using_directive_placement = outside_namespace:error
 
 # New line preferences
 csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental = true
@@ -210,7 +213,7 @@ csharp_preserve_single_line_statements = true
 
 # Naming rules
 
-dotnet_naming_rule.interface_should_be_begins_with_i.severity = suggestion
+dotnet_naming_rule.interface_should_be_begins_with_i.severity = error
 dotnet_naming_rule.interface_should_be_begins_with_i.symbols = interface
 dotnet_naming_rule.interface_should_be_begins_with_i.style = begins_with_i
 
@@ -221,6 +224,10 @@ dotnet_naming_rule.types_should_be_pascal_case.style = pascal_case
 dotnet_naming_rule.non_field_members_should_be_pascal_case.severity = suggestion
 dotnet_naming_rule.non_field_members_should_be_pascal_case.symbols = non_field_members
 dotnet_naming_rule.non_field_members_should_be_pascal_case.style = pascal_case
+
+dotnet_naming_rule.enums_should_end_with_enum.severity = error
+dotnet_naming_rule.enums_should_end_with_enum.symbols = enums
+dotnet_naming_rule.enums_should_end_with_enum.style = end_with_enum
 
 # Symbol specifications
 
@@ -236,6 +243,10 @@ dotnet_naming_symbols.non_field_members.applicable_kinds = property, event, meth
 dotnet_naming_symbols.non_field_members.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
 dotnet_naming_symbols.non_field_members.required_modifiers = 
 
+dotnet_naming_symbols.enums.applicable_kinds = enum
+dotnet_naming_symbols.enums.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
+dotnet_naming_symbols.enums.required_modifiers = 
+
 # Naming styles
 
 dotnet_naming_style.pascal_case.required_prefix = 
@@ -247,3 +258,45 @@ dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.required_suffix = 
 dotnet_naming_style.begins_with_i.word_separator = 
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
+
+dotnet_naming_style.end_with_enum.required_prefix = 
+dotnet_naming_style.end_with_enum.required_suffix = Enum
+dotnet_naming_style.end_with_enum.word_separator = 
+dotnet_naming_style.end_with_enum.capitalization = pascal_case
+
+
+stylecop.ordering.elementOrder = kind, accessibility, constant, static, readonly # StyleCop: Order of members
+stylecop.ordering.accessibilityOrder = public, internal, protectedInternal, protected, privateProtected, private
+
+dotnet_diagnostic.IDE0022.severity = none # IDE0022: Use block body for method
+dotnet_diagnostic.IDE0290.severity = none # IDE0290: Use primary constructor
+
+dotnet_diagnostic.SA1101.severity = error # this.-Präfix erzwingen
+dotnet_diagnostic.SA1122.severity = error # SA1122: Use string.Empty for empty strings
+
+dotnet_diagnostic.SA1200.severity = error # using inside namespace
+dotnet_diagnostic.SA1201.severity = error # order of elements
+dotnet_diagnostic.SA1202.severity = error # access level
+dotnet_diagnostic.SA1203.severity = error # const before fields
+dotnet_diagnostic.SA1204.severity = error # static before instance
+dotnet_diagnostic.SA1210.severity = error # SA1210: Using directives should be ordered alphabetically by namespace
+dotnet_diagnostic.SA1214.severity = error # readonly before non-readonly
+
+dotnet_diagnostic.SA1309.severity = error # no underscore in field names
+
+dotnet_diagnostic.SA1402.severity = error # files only one type
+
+dotnet_diagnostic.SA1513.severity = error # SA1513: Closing brace should be followed by blank line
+dotnet_diagnostic.SA1516.severity = error # SA1516: Elements should be separated by blank line
+dotnet_diagnostic.SA1518.severity = error # SA1518: Use line endings correctly at end of file
+
+dotnet_diagnostic.SA1600.severity = none # XML documentation for all elements
+dotnet_diagnostic.SA1601.severity = none # SA1601: Partial elements should be documented
+dotnet_diagnostic.SA1602.severity = none # XML documentation for all elements
+dotnet_diagnostic.SA1611.severity = none # SA1611: Element parameters should be documented
+dotnet_diagnostic.SA1633.severity = none # file header
+dotnet_diagnostic.SA1649.severity = error # SA1649: File name should match first type name
+
+
+
+

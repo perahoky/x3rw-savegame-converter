@@ -1,47 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 
 namespace PeraSource.X3RWSavegameConverter.Logic.Discovery;
 
 internal static partial class WindowsRegistryHelper
 {
-	private static readonly nint HkeyCurrentUser = unchecked((nint)0x80000001);
-	private static readonly nint HkeyLocalMachine = unchecked((nint)0x80000002);
 	private const uint KeyRead = 0x20019;
 	private const uint RegSz = 1;
 	private const uint RegExpandSz = 2;
 
-	[LibraryImport("advapi32.dll", EntryPoint = "RegOpenKeyExW", StringMarshalling = StringMarshalling.Utf16)]
-	private static partial int RegOpenKeyExW(
-		nint hKey,
-		string lpSubKey,
-		uint ulOptions,
-		uint samDesired,
-		out nint phkResult);
-
-	[LibraryImport("advapi32.dll", EntryPoint = "RegQueryValueExW", StringMarshalling = StringMarshalling.Utf16)]
-	private static partial int RegQueryValueExW(
-		nint hKey,
-		string lpValueName,
-		nint lpReserved,
-		out uint lpType,
-		nint lpData,
-		ref uint lpcbData);
-
-	[LibraryImport("advapi32.dll", EntryPoint = "RegEnumKeyExW", StringMarshalling = StringMarshalling.Utf16)]
-	private static partial int RegEnumKeyExW(
-		nint hKey,
-		uint dwIndex,
-		[Out] char[] lpName,
-		ref uint lpcchName,
-		nint lpReserved,
-		nint lpClass,
-		nint lpcchClass,
-		nint lpftLastWriteTime);
-
-	[LibraryImport("advapi32.dll", EntryPoint = "RegCloseKey")]
-	private static partial int RegCloseKey(nint hKey);
+	private static readonly nint HkeyCurrentUser = unchecked((nint)0x80000001);
+	private static readonly nint HkeyLocalMachine = unchecked((nint)0x80000002);
 
 	public static IReadOnlyList<string> GetSteamRoots()
 	{
@@ -92,7 +61,7 @@ internal static partial class WindowsRegistryHelper
 
 		foreach (var baseSubKey in bases)
 		{
-			if (RegOpenKeyExW(HkeyLocalMachine, baseSubKey, 0, KeyRead, out var baseKey) != 0)
+			if (NativeMethods.RegOpenKeyExW(HkeyLocalMachine, baseSubKey, 0, KeyRead, out var baseKey) != 0)
 			{
 				continue;
 			}
@@ -104,7 +73,7 @@ internal static partial class WindowsRegistryHelper
 				while (true)
 				{
 					var nameLen = (uint)nameBuf.Length;
-					var rc = RegEnumKeyExW(baseKey, idx, nameBuf, ref nameLen, 0, 0, 0, 0);
+					var rc = NativeMethods.RegEnumKeyExW(baseKey, idx, nameBuf, ref nameLen, 0, 0, 0, 0);
 					if (rc != 0)
 					{
 						break;
@@ -122,7 +91,7 @@ internal static partial class WindowsRegistryHelper
 			}
 			finally
 			{
-				_ = RegCloseKey(baseKey);
+				_ = NativeMethods.RegCloseKey(baseKey);
 			}
 		}
 
@@ -131,7 +100,7 @@ internal static partial class WindowsRegistryHelper
 
 	private static unsafe string? TryReadStringValue(nint rootKey, string subKey, string valueName)
 	{
-		if (RegOpenKeyExW(rootKey, subKey, 0, KeyRead, out var hKey) != 0)
+		if (NativeMethods.RegOpenKeyExW(rootKey, subKey, 0, KeyRead, out var hKey) != 0)
 		{
 			return null;
 		}
@@ -139,10 +108,11 @@ internal static partial class WindowsRegistryHelper
 		try
 		{
 			uint size = 0;
-			if (RegQueryValueExW(hKey, valueName, 0, out var type, 0, ref size) != 0)
+			if (NativeMethods.RegQueryValueExW(hKey, valueName, 0, out var type, 0, ref size) != 0)
 			{
 				return null;
 			}
+
 			if (type is not (RegSz or RegExpandSz) || size == 0)
 			{
 				return null;
@@ -151,7 +121,7 @@ internal static partial class WindowsRegistryHelper
 			var bytes = new byte[size];
 			fixed (byte* ptr = bytes)
 			{
-				if (RegQueryValueExW(hKey, valueName, 0, out type, (nint)ptr, ref size) != 0)
+				if (NativeMethods.RegQueryValueExW(hKey, valueName, 0, out type, (nint)ptr, ref size) != 0)
 				{
 					return null;
 				}
@@ -163,7 +133,7 @@ internal static partial class WindowsRegistryHelper
 		}
 		finally
 		{
-			_ = RegCloseKey(hKey);
+			_ = NativeMethods.RegCloseKey(hKey);
 		}
 	}
 }

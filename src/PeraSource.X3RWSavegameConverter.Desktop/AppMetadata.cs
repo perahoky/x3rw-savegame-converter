@@ -1,4 +1,4 @@
-namespace PeraSource.X3RWSavegameConverter.Desktop;
+﻿namespace PeraSource.X3RWSavegameConverter.Desktop;
 
 internal static class AppMetadata
 {

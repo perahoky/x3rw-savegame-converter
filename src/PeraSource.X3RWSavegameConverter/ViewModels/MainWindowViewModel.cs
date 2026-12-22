@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -14,33 +14,72 @@ using PeraSource.X3RWSavegameConverter.Logic.Conversion;
 using PeraSource.X3RWSavegameConverter.Logic.Discovery;
 using PeraSource.X3RWSavegameConverter.Logic.Repair;
 using PeraSource.X3RWSavegameConverter.Logic.Workflows;
+using PeraSource.X3RWSavegameConverter.Models;
 using PeraSource.X3RWSavegameConverter.Services;
 
 namespace PeraSource.X3RWSavegameConverter.ViewModels;
 
-public sealed record SaveFolderOption(string Label, string Path);
-
 public sealed partial class MainWindowViewModel : ObservableObject
 {
+	private readonly StringBuilder logBuffer = new();
+	private readonly string appTitle;
+	private readonly string appVersion;
 	private readonly IUiInteractionService uiService;
 	private readonly IGameDiscoveryService discoveryService;
 	private readonly ISavegameConverterService converterService;
 	private readonly ISavegameRepairService repairService;
 	private readonly ISavegameWorkflowService workflowService;
-	private readonly string appTitle;
-	private readonly string appVersion;
-	private Dictionary<SaveEdition, EditionInfo> editions = [];
-	private readonly StringBuilder logBuffer = new();
+	private Dictionary<SaveEditionEnum, EditionInfo> editions = [];
+	private bool updatingSelectAll;
+
+	public MainWindowViewModel(
+		IUiInteractionService uiService,
+		IGameDiscoveryService discoveryService,
+		ISavegameConverterService converterService,
+		ISavegameRepairService repairService,
+		ISavegameWorkflowService workflowService,
+		AppDisplayInfo displayInfo)
+	{
+		ArgumentNullException.ThrowIfNull(uiService);
+		ArgumentNullException.ThrowIfNull(discoveryService);
+		ArgumentNullException.ThrowIfNull(converterService);
+		ArgumentNullException.ThrowIfNull(repairService);
+		ArgumentNullException.ThrowIfNull(workflowService);
+		ArgumentNullException.ThrowIfNull(displayInfo);
+
+		this.uiService = uiService;
+		this.discoveryService = discoveryService;
+		this.converterService = converterService;
+		this.repairService = repairService;
+		this.workflowService = workflowService;
+		this.appTitle = displayInfo.AppTitle;
+		this.appVersion = displayInfo.AppVersion;
+		this.CompatibleText = displayInfo.CompatibleText;
+
+		var detectedSaveDirs = this.discoveryService.GuessSaveDirs();
+		foreach (var ed in new[] { SaveEditionEnum.FL, SaveEditionEnum.AP, SaveEditionEnum.TC })
+		{
+			if (detectedSaveDirs.TryGetValue(ed, out var dirPath))
+			{
+				this.SaveLocations.Add(new SaveFolderOption($"{ed.ToLabel()} Saves", dirPath));
+			}
+		}
+
+		this.GameDir = this.discoveryService.GuessGameDir() ?? string.Empty;
+		var initialFolder = this.SaveLocations.FirstOrDefault();
+		this.SaveDir = initialFolder?.Path ?? string.Empty;
+		this.SelectedSaveLocation = initialFolder;
+	}
 
 	public string WindowTitle => $"{this.appTitle} v{this.appVersion}";
+
 	public string CompatibleText { get; }
+
 	public string InPlaceOptionLabel => $"Update selected save(s) in place (auto-backup to '{SavegameWorkflowService.BackupSubdirectory}\\' first)";
 
 	public ObservableCollection<SaveFolderOption> SaveLocations { get; } = [];
 
 	public ObservableCollection<SaveRowViewModel> SaveRows { get; } = [];
-
-	private bool updatingSelectAll;
 
 	[ObservableProperty]
 	public partial SaveFolderOption? SelectedSaveLocation { get; set; }
@@ -85,37 +124,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 	[ObservableProperty]
 	public partial string LogText { get; set; } = string.Empty;
 
-	public MainWindowViewModel(
-		IUiInteractionService uiService,
-		IGameDiscoveryService discoveryService,
-		ISavegameConverterService converterService,
-		ISavegameRepairService repairService,
-		ISavegameWorkflowService workflowService,
-		AppDisplayInfo displayInfo)
+	[RelayCommand]
+	public async Task InitializeAsync()
 	{
-		this.uiService = uiService ?? throw new ArgumentNullException(nameof(uiService));
-		this.discoveryService = discoveryService ?? throw new ArgumentNullException(nameof(discoveryService));
-		this.converterService = converterService ?? throw new ArgumentNullException(nameof(converterService));
-		this.repairService = repairService ?? throw new ArgumentNullException(nameof(repairService));
-		this.workflowService = workflowService ?? throw new ArgumentNullException(nameof(workflowService));
-		ArgumentNullException.ThrowIfNull(displayInfo);
-		this.appTitle = displayInfo.AppTitle;
-		this.appVersion = displayInfo.AppVersion;
-		this.CompatibleText = displayInfo.CompatibleText;
-
-		var detectedSaveDirs = this.discoveryService.GuessSaveDirs();
-		foreach (var ed in new[] { SaveEdition.Fl, SaveEdition.Ap, SaveEdition.Tc })
-		{
-			if (detectedSaveDirs.TryGetValue(ed, out var dirPath))
-			{
-				this.SaveLocations.Add(new SaveFolderOption($"{ed.ToLabel()} Saves", dirPath));
-			}
-		}
-
-		this.GameDir = this.discoveryService.GuessGameDir() ?? string.Empty;
-		var initialFolder = this.SaveLocations.FirstOrDefault();
-		this.SaveDir = initialFolder?.Path ?? string.Empty;
-		this.SelectedSaveLocation = initialFolder;
+		await this.ReloadGameDirAsync();
 	}
 
 	private bool CanRunWork() => !this.IsBusy;
@@ -190,12 +202,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
 	}
 
 	[RelayCommand]
-	public async Task InitializeAsync()
-	{
-		await this.ReloadGameDirAsync();
-	}
-
-	[RelayCommand]
 	private async Task BrowseGameDirAsync()
 	{
 		try
@@ -228,9 +234,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 			{
 				await this.uiService.ShowMessageAsync(
 					this.appTitle,
-					"Could not auto-detect 'X3 Terran Conflict' with X3 Engine Rewrite installed.\n"
-					+ "Please click 'Browse...' and select your X3 Terran Conflict game folder.",
-					FeedbackLevel.Info);
+					"Could not auto-detect 'X3 Terran Conflict' with X3 Engine Rewrite installed.\nPlease click 'Browse...' and select your X3 Terran Conflict game folder.",
+					FeedbackLevelEnum.Info);
 			}
 		}
 		catch (Exception exc)
@@ -334,7 +339,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 			await this.uiService.ShowMessageAsync(
 				this.appTitle,
 				"Please select a valid savegame folder first.",
-				FeedbackLevel.Info);
+				FeedbackLevelEnum.Info);
 			return;
 		}
 
@@ -357,7 +362,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 			await this.uiService.ShowMessageAsync(
 				this.appTitle,
 				"Please select a valid 'X3 Terran Conflict' folder containing X3 Engine Rewrite (tc_mod\\, addon_mod\\, or addon2_mod\\) first.",
-				FeedbackLevel.Error);
+				FeedbackLevelEnum.Error);
 			return;
 		}
 
@@ -367,7 +372,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 			await this.uiService.ShowMessageAsync(
 				this.appTitle,
 				"Please select one or more savegames from the list first.",
-				FeedbackLevel.Info);
+				FeedbackLevelEnum.Info);
 			return;
 		}
 
@@ -377,10 +382,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 			var names = string.Join(", ", nonStock.Select(static r => r.Name));
 			await this.uiService.ShowMessageAsync(
 				this.appTitle,
-				$"These selected saves do not require stock-to-x3rw conversion:\n{names}\n\n"
-				+ "If a save is already x3rw or natively compatible via PTCH (such as X3TC 3.4), "
-				+ "use 'Repair / Clean Selected x3rw Save(s)' instead.",
-				FeedbackLevel.Warning);
+				$"These selected saves do not require stock-to-x3rw conversion:\n{names}\n\nIf a save is already x3rw or natively compatible via PTCH (such as X3TC 3.4), use 'Repair / Clean Selected x3rw Save(s)' instead.",
+				FeedbackLevelEnum.Warning);
 			return;
 		}
 
@@ -423,6 +426,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 					{
 						_ = this.workflowService.ConvertSaveToCopy(row.Path, copyOutDir!, ed, info, alsoRepair: alsoRepair, log: log);
 					}
+
 					ok++;
 				}
 				catch (Exception exc)
@@ -447,7 +451,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 			await this.uiService.ShowMessageAsync(
 				this.appTitle,
 				"Please select one or more savegames from the list first.",
-				FeedbackLevel.Info);
+				FeedbackLevelEnum.Info);
 			return;
 		}
 
@@ -475,7 +479,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 				log.WriteLine($"\n================ [{idx + 1}/{selected.Count}] Repairing {row.Name} ================");
 				try
 				{
-					var needsTextFix = row.Kind == SaveKind.X3rw || row.Kind.IsNative();
+					var needsTextFix = row.Kind == SaveKindEnum.X3rw || row.Kind.IsNative();
 					var edition = row.Kind.IsNative() ? row.Kind.TryGetEdition() : null;
 					if (dryRun)
 					{
@@ -483,6 +487,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 						{
 							_ = this.converterService.FixX3rwTexts(row.Path, null, edition: edition, checkOnly: true, log: log);
 						}
+
 						_ = this.repairService.RepairSave(row.Path, null, runGc: true, fixBlackmarket: true, checkOnly: true, log: log);
 					}
 					else if (inPlace)
@@ -493,6 +498,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 					{
 						_ = this.workflowService.RepairSaveToCopy(row.Path, copyOutDir!, isX3rw: needsTextFix, edition: edition, log: log);
 					}
+
 					ok++;
 				}
 				catch (Exception exc)
@@ -525,7 +531,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 		this.SetBusy(true, "Processing dropped save(s)...");
 		var log = this.CreateUiLogSink();
 		string? dialogMsg = null;
-		var dialogLevel = FeedbackLevel.Info;
+		var dialogLevel = FeedbackLevelEnum.Info;
 
 		try
 		{
@@ -577,7 +583,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 				await this.uiService.ShowMessageAsync(
 					this.appTitle,
 					"Output folder is the same as the save folder. Choose a different folder or select 'Update in place'.",
-					FeedbackLevel.Error);
+					FeedbackLevelEnum.Error);
 				return null;
 			}
 
@@ -594,7 +600,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 	{
 		var details = $"{actionDescription}.\n\nDetails ({exc.GetType().Name}):\n{exc.Message}";
 		this.AppendLog($"[ERROR] {actionDescription}: {exc.GetType().Name}: {exc.Message}");
-		await this.uiService.ShowMessageAsync(this.appTitle, details, FeedbackLevel.Error);
+		await this.uiService.ShowMessageAsync(this.appTitle, details, FeedbackLevelEnum.Error);
 	}
 
 	private async Task FinishOperationAsync(string opName, int okCount, int failCount, bool dryRun)
@@ -606,17 +612,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
 		{
 			await this.uiService.ShowMessageAsync(
 				this.appTitle,
-				$"{opName}{suffix} finished successfully for {okCount} savegame(s).\n\n"
-				+ "Tip: After loading a converted save in X3FL_x3.exe / X3AP_x3.exe, save once inside the game.",
-				FeedbackLevel.Info);
+				$"{opName}{suffix} finished successfully for {okCount} savegame(s).\n\nTip: After loading a converted save in X3FL_x3.exe / X3AP_x3.exe, save once inside the game.",
+				FeedbackLevelEnum.Info);
 		}
 		else
 		{
 			await this.uiService.ShowMessageAsync(
 				this.appTitle,
-				$"{opName}{suffix} completed with {okCount} succeeded and {failCount} failed.\n"
-				+ "See the Log Output box for details.",
-				FeedbackLevel.Warning);
+				$"{opName}{suffix} completed with {okCount} succeeded and {failCount} failed.\nSee the Log Output box for details.",
+				FeedbackLevelEnum.Warning);
 		}
 	}
 
@@ -635,6 +639,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 			};
 			this.SaveRows.Add(rowVm);
 		}
+
 		this.SyncAreAllSelected();
 	}
 

@@ -6,44 +6,6 @@ using PeraSource.X3RWSavegameConverter.Logic.Binary;
 
 namespace PeraSource.X3RWSavegameConverter.Logic.Kc;
 
-public sealed class IdAllocator
-{
-	private readonly HashSet<uint> existing;
-	private readonly List<uint> allocated = [];
-
-	public uint NextId { get; private set; }
-	public IReadOnlyList<uint> Allocated => this.allocated;
-
-	public IdAllocator(uint startId, HashSet<uint> existing)
-	{
-		this.NextId = startId > 0 ? startId : 1u;
-		this.existing = existing;
-	}
-
-	public uint Alloc()
-	{
-		while (this.NextId == 0 || this.existing.Contains(this.NextId))
-		{
-			this.NextId = (this.NextId + 1u) & 0x7FFFFFFFu;
-			if (this.NextId == 0)
-			{
-				this.NextId = 1u;
-			}
-		}
-
-		var val = this.NextId;
-		this.existing.Add(val);
-		this.allocated.Add(val);
-		this.NextId = (this.NextId + 1u) & 0x7FFFFFFFu;
-		if (this.NextId == 0)
-		{
-			this.NextId = 1u;
-		}
-
-		return val;
-	}
-}
-
 public static class SerializedCellHelper
 {
 	// Verified directly against FUN_1401ec5b0 (X3FL_x3.exe) and stock LoadVmState (X3FL.exe):
@@ -189,6 +151,7 @@ public static class SerializedCellHelper
 		for (var i = 0; i < text.Length; i++)
 		{
 			var ch = text[i];
+
 			// X3 inline color escape codes in save headers: 0x03 or 0x1B followed by a 1-char color code (e.g. \x03B, \x03R, \x03X)
 			if ((ch == '\x03' || ch == '\x1B') && i + 1 < text.Length)
 			{

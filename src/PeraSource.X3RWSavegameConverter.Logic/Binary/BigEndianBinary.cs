@@ -115,6 +115,7 @@ public static class BigEndianBinary
 			{
 				break;
 			}
+
 			total += read;
 		}
 

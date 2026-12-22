@@ -1,4 +1,4 @@
-namespace PeraSource.X3RWSavegameConverter.Services;
+﻿namespace PeraSource.X3RWSavegameConverter.Services;
 
 public sealed record AppDisplayInfo(
 	string AppTitle,

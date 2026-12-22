@@ -9,4 +9,4 @@ public sealed record SaveRow(
 	uint? BuildId,
 	string ObjectName,
 	string Status,
-	SaveKind Kind);
+	SaveKindEnum Kind);

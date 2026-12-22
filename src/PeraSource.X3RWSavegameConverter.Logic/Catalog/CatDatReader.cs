@@ -7,13 +7,8 @@ using System.Text;
 
 namespace PeraSource.X3RWSavegameConverter.Logic.Catalog;
 
-public readonly record struct CatEntry(string MemberPath, long Offset, int Size);
-
 public static class CatDatReader
 {
-	private static string NormalizeCatPath(string path) =>
-		path.Replace('\\', '/').ToLowerInvariant();
-
 	public static IReadOnlyList<CatEntry> ReadCatIndex(string catPath)
 	{
 		var raw = File.ReadAllBytes(catPath);
@@ -65,6 +60,7 @@ public static class CatDatReader
 				{
 					buf[i] ^= 0x33;
 				}
+
 				return buf;
 			}
 		}
@@ -141,4 +137,7 @@ public static class CatDatReader
 		var (bestCat, bestMember) = best.Value;
 		return ($"{bestCat}::{bestMember}", ReadCatMember(bestCat, bestMember));
 	}
+
+	private static string NormalizeCatPath(string path) =>
+		path.Replace('\\', '/').ToLowerInvariant();
 }

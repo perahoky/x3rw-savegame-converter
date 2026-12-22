@@ -5,124 +5,6 @@ using PeraSource.X3RWSavegameConverter.Logic.Kc;
 
 namespace PeraSource.X3RWSavegameConverter.Logic.Remapping;
 
-public readonly record struct MethodKey(uint ClassId, string Name) : IComparable<MethodKey>
-{
-	public int CompareTo(MethodKey other)
-	{
-		var cmp = this.ClassId.CompareTo(other.ClassId);
-		return cmp != 0 ? cmp : string.Compare(this.Name, other.Name, StringComparison.Ordinal);
-	}
-}
-
-public readonly record struct MethodFrame(int Start, int End, uint FrameLocals, uint Argc);
-
-public sealed class InsnKey : IEquatable<InsnKey>
-{
-	private readonly byte op;
-	private readonly byte kind; // 0=none, 1=int, 2=uint, 3=double, 4=string, 5=method, 6=sw78, 7=sw79
-	private readonly long intVal;
-	private readonly ulong ulongVal;
-	private readonly string? strVal;
-	private readonly MethodKey? methodVal;
-	private readonly int[]? sw79Ints;
-	private readonly string[]? sw79Strs;
-	private readonly int hashCode;
-
-	public InsnKey(
-		byte op,
-		byte kind,
-		long intVal = 0,
-		ulong ulongVal = 0,
-		string? strVal = null,
-		MethodKey? methodVal = null,
-		int[]? sw79Ints = null,
-		string[]? sw79Strs = null)
-	{
-		this.op = op;
-		this.kind = kind;
-		this.intVal = intVal;
-		this.ulongVal = ulongVal;
-		this.strVal = strVal;
-		this.methodVal = methodVal;
-		this.sw79Ints = sw79Ints;
-		this.sw79Strs = sw79Strs;
-
-		var hc = new HashCode();
-		hc.Add(op);
-		hc.Add(kind);
-		hc.Add(intVal);
-		hc.Add(ulongVal);
-		hc.Add(strVal, StringComparer.Ordinal);
-		hc.Add(methodVal);
-		if (sw79Ints is not null)
-		{
-			foreach (var x in sw79Ints)
-			{
-				hc.Add(x);
-			}
-		}
-		if (sw79Strs is not null)
-		{
-			foreach (var s in sw79Strs)
-			{
-				hc.Add(s, StringComparer.Ordinal);
-			}
-		}
-		this.hashCode = hc.ToHashCode();
-	}
-
-	public bool Equals(InsnKey? other)
-	{
-		if (other is null)
-		{
-			return false;
-		}
-		if (ReferenceEquals(this, other))
-		{
-			return true;
-		}
-		if (this.hashCode != other.hashCode
-			|| this.op != other.op
-			|| this.kind != other.kind
-			|| this.intVal != other.intVal
-			|| this.ulongVal != other.ulongVal
-			|| !string.Equals(this.strVal, other.strVal, StringComparison.Ordinal)
-			|| this.methodVal != other.methodVal)
-		{
-			return false;
-		}
-
-		if (this.sw79Ints is not null || other.sw79Ints is not null)
-		{
-			if (this.sw79Ints is null || other.sw79Ints is null || !this.sw79Ints.AsSpan().SequenceEqual(other.sw79Ints))
-			{
-				return false;
-			}
-		}
-
-		if (this.sw79Strs is not null || other.sw79Strs is not null)
-		{
-			if (this.sw79Strs is null || other.sw79Strs is null || this.sw79Strs.Length != other.sw79Strs.Length)
-			{
-				return false;
-			}
-			for (var i = 0; i < this.sw79Strs.Length; i++)
-			{
-				if (!string.Equals(this.sw79Strs[i], other.sw79Strs[i], StringComparison.Ordinal))
-				{
-					return false;
-				}
-			}
-		}
-
-		return true;
-	}
-
-	public override bool Equals(object? obj) => obj is InsnKey other && this.Equals(other);
-
-	public override int GetHashCode() => this.hashCode;
-}
-
 public static class PcRemapper
 {
 	public static Dictionary<MethodKey, (int Start, int End)> MethodSpans(KcObj obj)
@@ -132,6 +14,7 @@ public static class PcRemapper
 		{
 			rows.Add((checked((int)r.A), 0u, r));
 		}
+
 		foreach (var c in obj.Classes)
 		{
 			foreach (var r in c.Methods)
@@ -147,11 +30,13 @@ public static class PcRemapper
 			{
 				return cmp;
 			}
+
 			cmp = l.Cid.CompareTo(r.Cid);
 			if (cmp != 0)
 			{
 				return cmp;
 			}
+
 			return l.Row.B.CompareTo(r.Row.B);
 		});
 
@@ -182,11 +67,13 @@ public static class PcRemapper
 			{
 				return cmp;
 			}
+
 			cmp = l.B.CompareTo(r.B);
 			if (cmp != 0)
 			{
 				return cmp;
 			}
+
 			cmp = l.C.CompareTo(r.C);
 			return cmp != 0 ? cmp : l.D.CompareTo(r.D);
 		});
@@ -234,17 +121,17 @@ public static class PcRemapper
 		{
 			var fmt = KcBytecodeDecoder.GetOperandFormat(ins.Op);
 			InsnKey key;
-			if (fmt == OperandFormat.JumpTarget)
+			if (fmt == OperandFormatEnum.JumpTarget)
 			{
 				key = new InsnKey(ins.Op, 0);
 			}
-			else if (fmt == OperandFormat.CallTarget)
+			else if (fmt == OperandFormatEnum.CallTarget)
 			{
 				key = names.TryGetValue(ins.UIntArg, out var mk)
 					? new InsnKey(ins.Op, 5, methodVal: mk)
 					: new InsnKey(ins.Op, 0);
 			}
-			else if (fmt is OperandFormat.StringOffset or OperandFormat.NativeName)
+			else if (fmt is OperandFormatEnum.StringOffset or OperandFormatEnum.NativeName)
 			{
 				key = new InsnKey(ins.Op, 4, strVal: obj.GetString(ins.UIntArg));
 			}
@@ -259,18 +146,20 @@ public static class PcRemapper
 				{
 					intArr[i] = ins.Switch79.IntCases[i].Key;
 				}
+
 				var strArr = new string[ins.Switch79.StringCases.Count];
 				for (var i = 0; i < strArr.Length; i++)
 				{
 					strArr[i] = obj.GetString(ins.Switch79.StringCases[i].KeyOffset);
 				}
+
 				key = new InsnKey(ins.Op, 7, sw79Ints: intArr, sw79Strs: strArr);
 			}
-			else if (fmt == OperandFormat.DoubleRaw)
+			else if (fmt == OperandFormatEnum.DoubleRaw)
 			{
 				key = new InsnKey(ins.Op, 3, ulongVal: ins.RawDoubleArg);
 			}
-			else if (fmt is OperandFormat.SignedByte or OperandFormat.SignedShort or OperandFormat.UnsignedShort or OperandFormat.SignedInt)
+			else if (fmt is OperandFormatEnum.SignedByte or OperandFormatEnum.SignedShort or OperandFormatEnum.UnsignedShort or OperandFormatEnum.SignedInt)
 			{
 				key = new InsnKey(ins.Op, 1, intVal: ins.IntArg);
 			}
@@ -300,6 +189,7 @@ public static class PcRemapper
 			{
 				continue;
 			}
+
 			result.Add((kv.Key, kv.Value));
 		}
 
@@ -413,6 +303,7 @@ public static class PcRemapper
 				{
 					stage2[(uint)bpc] = checked((uint)(bpc + delta));
 				}
+
 				continue;
 			}
 
@@ -443,6 +334,47 @@ public static class PcRemapper
 		}
 
 		return result;
+	}
+
+	/// <summary>
+	/// Enforce exact engine invariants from FUN_1401ed680 (X3FL_x3.exe LoadTasks):
+	/// - every non-zero task PC must immediately follow a 5-byte native (0x82) instruction;
+	/// - every non-zero stack return address (tag 3) must immediately follow a 5-byte call (0x84..0x88).
+	/// </summary>
+	public static void VerifyTargetPcOpcodes(KcObj targetObj, IReadOnlySet<uint> taskPcs, IReadOnlySet<uint> retPcs)
+	{
+		var code = targetObj.Code;
+		foreach (var pcU in taskPcs.OrderBy(static x => x))
+		{
+			if (pcU == 0)
+			{
+				continue;
+			}
+
+			var pc = checked((int)pcU);
+			if (pc < 5 || pc > code.Length || code[pc - 5] != 0x82)
+			{
+				var op = pc >= 5 && pc <= code.Length ? code[pc - 5] : -1;
+				throw new InvalidOperationException(
+					$"Engine invariant failed: remapped task PC 0x{pc:x6} does not follow native (0x82), got 0x{op:x2}");
+			}
+		}
+
+		foreach (var pcU in retPcs.OrderBy(static x => x))
+		{
+			if (pcU == 0)
+			{
+				continue;
+			}
+
+			var pc = checked((int)pcU);
+			if (pc < 5 || pc > code.Length || code[pc - 5] < 0x84 || code[pc - 5] > 0x88)
+			{
+				var op = pc >= 5 && pc <= code.Length ? code[pc - 5] : -1;
+				throw new InvalidOperationException(
+					$"Engine invariant failed: remapped return PC 0x{pc:x6} does not follow call (0x84..0x88), got 0x{op:x2}");
+			}
+		}
 	}
 
 	private static (Dictionary<uint, uint> Stage1, SortedSet<uint> BasePcs) MapStage1ViaPtch(
@@ -491,6 +423,7 @@ public static class PcRemapper
 					throw new InvalidOperationException(
 						$"PC 0x{rawPc:x6} from older build {saveBuild} is marked gone in stock PTCH table.");
 				}
+
 				bpc = mapped.Value;
 			}
 
@@ -528,6 +461,7 @@ public static class PcRemapper
 				list = [];
 				usedMethods[mkey] = list;
 			}
+
 			list.Add(bpc);
 		}
 
@@ -564,6 +498,7 @@ public static class PcRemapper
 			{
 				rawSegs.Add((a[0].Pc, d));
 			}
+
 			rawSegs.Add((a[blk.A].Pc + 1, d));
 			var after = blk.A + blk.Size < a.Count ? a[blk.A + blk.Size].Pc : bend;
 			rawSegs.Add((after, d));
@@ -643,6 +578,7 @@ public static class PcRemapper
 							break;
 						}
 					}
+
 					if (match)
 					{
 						hits.Add(j + rel);
@@ -713,47 +649,7 @@ public static class PcRemapper
 				hi = mid;
 			}
 		}
+
 		return lo;
-	}
-
-	/// <summary>
-	/// Enforce exact engine invariants from FUN_1401ed680 (X3FL_x3.exe LoadTasks):
-	/// - every non-zero task PC must immediately follow a 5-byte native (0x82) instruction;
-	/// - every non-zero stack return address (tag 3) must immediately follow a 5-byte call (0x84..0x88).
-	/// </summary>
-	public static void VerifyTargetPcOpcodes(KcObj targetObj, IReadOnlySet<uint> taskPcs, IReadOnlySet<uint> retPcs)
-	{
-		var code = targetObj.Code;
-		foreach (var pcU in taskPcs.OrderBy(static x => x))
-		{
-			if (pcU == 0)
-			{
-				continue;
-			}
-
-			var pc = checked((int)pcU);
-			if (pc < 5 || pc > code.Length || code[pc - 5] != 0x82)
-			{
-				var op = pc >= 5 && pc <= code.Length ? code[pc - 5] : -1;
-				throw new InvalidOperationException(
-					$"Engine invariant failed: remapped task PC 0x{pc:x6} does not follow native (0x82), got 0x{op:x2}");
-			}
-		}
-
-		foreach (var pcU in retPcs.OrderBy(static x => x))
-		{
-			if (pcU == 0)
-			{
-				continue;
-			}
-
-			var pc = checked((int)pcU);
-			if (pc < 5 || pc > code.Length || code[pc - 5] < 0x84 || code[pc - 5] > 0x88)
-			{
-				var op = pc >= 5 && pc <= code.Length ? code[pc - 5] : -1;
-				throw new InvalidOperationException(
-					$"Engine invariant failed: remapped return PC 0x{pc:x6} does not follow call (0x84..0x88), got 0x{op:x2}");
-			}
-		}
 	}
 }

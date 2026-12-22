@@ -1,0 +1,9 @@
+{
+  "$schema": "https://githubusercontent.com",
+  "settings": {
+    },
+    "orderingRules": {
+      "usingDirectivesPlacement": ""
+    }
+  }
+}

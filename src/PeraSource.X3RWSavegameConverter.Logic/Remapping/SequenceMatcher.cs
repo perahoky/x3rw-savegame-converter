@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace PeraSource.X3RWSavegameConverter.Logic.Remapping;
 
-public readonly record struct MatchBlock(int A, int B, int Size);
-
 /// <summary>
 /// Faithful port of Python's difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks().
 /// </summary>
@@ -25,6 +23,77 @@ public sealed class SequenceMatcher<T>
 		this.ChainB();
 	}
 
+	public List<MatchBlock> GetMatchingBlocks()
+	{
+		var la = this.a.Count;
+		var lb = this.b.Count;
+		var queue = new Stack<(int Alo, int Ahi, int Blo, int Bhi)>();
+		queue.Push((0, la, 0, lb));
+		var matchingBlocks = new List<MatchBlock>();
+
+		while (queue.Count > 0)
+		{
+			var (alo, ahi, blo, bhi) = queue.Pop();
+			var x = this.FindLongestMatch(alo, ahi, blo, bhi);
+			if (x.Size > 0)
+			{
+				matchingBlocks.Add(x);
+				if (alo < x.A && blo < x.B)
+				{
+					queue.Push((alo, x.A, blo, x.B));
+				}
+
+				if (x.A + x.Size < ahi && x.B + x.Size < bhi)
+				{
+					queue.Push((x.A + x.Size, ahi, x.B + x.Size, bhi));
+				}
+			}
+		}
+
+		matchingBlocks.Sort(static (l, r) =>
+		{
+			var c = l.A.CompareTo(r.A);
+			if (c != 0)
+			{
+				return c;
+			}
+
+			c = l.B.CompareTo(r.B);
+			return c != 0 ? c : l.Size.CompareTo(r.Size);
+		});
+
+		var nonAdjacent = new List<MatchBlock>();
+		var i1 = 0;
+		var j1 = 0;
+		var k1 = 0;
+		foreach (var (i2, j2, k2) in matchingBlocks)
+		{
+			if (i1 + k1 == i2 && j1 + k1 == j2)
+			{
+				k1 += k2;
+			}
+			else
+			{
+				if (k1 > 0)
+				{
+					nonAdjacent.Add(new MatchBlock(i1, j1, k1));
+				}
+
+				i1 = i2;
+				j1 = j2;
+				k1 = k2;
+			}
+		}
+
+		if (k1 > 0)
+		{
+			nonAdjacent.Add(new MatchBlock(i1, j1, k1));
+		}
+
+		nonAdjacent.Add(new MatchBlock(la, lb, 0));
+		return nonAdjacent;
+	}
+
 	private void ChainB()
 	{
 		for (var i = 0; i < this.b.Count; i++)
@@ -35,6 +104,7 @@ public sealed class SequenceMatcher<T>
 				indices = [];
 				this.b2j[elt] = indices;
 			}
+
 			indices.Add(i);
 		}
 	}
@@ -57,6 +127,7 @@ public sealed class SequenceMatcher<T>
 					{
 						continue;
 					}
+
 					if (j >= bhi)
 					{
 						break;
@@ -89,73 +160,5 @@ public sealed class SequenceMatcher<T>
 		}
 
 		return new MatchBlock(besti, bestj, bestsize);
-	}
-
-	public List<MatchBlock> GetMatchingBlocks()
-	{
-		var la = this.a.Count;
-		var lb = this.b.Count;
-		var queue = new Stack<(int Alo, int Ahi, int Blo, int Bhi)>();
-		queue.Push((0, la, 0, lb));
-		var matchingBlocks = new List<MatchBlock>();
-
-		while (queue.Count > 0)
-		{
-			var (alo, ahi, blo, bhi) = queue.Pop();
-			var x = this.FindLongestMatch(alo, ahi, blo, bhi);
-			if (x.Size > 0)
-			{
-				matchingBlocks.Add(x);
-				if (alo < x.A && blo < x.B)
-				{
-					queue.Push((alo, x.A, blo, x.B));
-				}
-				if (x.A + x.Size < ahi && x.B + x.Size < bhi)
-				{
-					queue.Push((x.A + x.Size, ahi, x.B + x.Size, bhi));
-				}
-			}
-		}
-
-		matchingBlocks.Sort(static (l, r) =>
-		{
-			var c = l.A.CompareTo(r.A);
-			if (c != 0)
-			{
-				return c;
-			}
-			c = l.B.CompareTo(r.B);
-			return c != 0 ? c : l.Size.CompareTo(r.Size);
-		});
-
-		var nonAdjacent = new List<MatchBlock>();
-		var i1 = 0;
-		var j1 = 0;
-		var k1 = 0;
-		foreach (var (i2, j2, k2) in matchingBlocks)
-		{
-			if (i1 + k1 == i2 && j1 + k1 == j2)
-			{
-				k1 += k2;
-			}
-			else
-			{
-				if (k1 > 0)
-				{
-					nonAdjacent.Add(new MatchBlock(i1, j1, k1));
-				}
-				i1 = i2;
-				j1 = j2;
-				k1 = k2;
-			}
-		}
-
-		if (k1 > 0)
-		{
-			nonAdjacent.Add(new MatchBlock(i1, j1, k1));
-		}
-
-		nonAdjacent.Add(new MatchBlock(la, lb, 0));
-		return nonAdjacent;
 	}
 }

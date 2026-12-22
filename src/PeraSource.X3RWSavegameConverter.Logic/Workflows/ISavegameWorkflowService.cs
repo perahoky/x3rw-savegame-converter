@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using PeraSource.X3RW.SavegameConverter.Common.Logging;
 using PeraSource.X3RW.SavegameConverter.Common.Models;
@@ -10,7 +10,7 @@ public interface ISavegameWorkflowService
 {
 	string ConvertSaveInPlace(
 		string path,
-		SaveEdition edition,
+		SaveEditionEnum edition,
 		EditionInfo info,
 		bool alsoRepair = true,
 		string backupSubdir = SavegameWorkflowService.BackupSubdirectory,
@@ -19,7 +19,7 @@ public interface ISavegameWorkflowService
 	string ConvertSaveToCopy(
 		string srcPath,
 		string outDir,
-		SaveEdition edition,
+		SaveEditionEnum edition,
 		EditionInfo info,
 		bool alsoRepair = true,
 		ILogSink? log = null);
@@ -27,7 +27,7 @@ public interface ISavegameWorkflowService
 	string RepairSaveInPlace(
 		string path,
 		bool isX3rw,
-		SaveEdition? edition = null,
+		SaveEditionEnum? edition = null,
 		string backupSubdir = SavegameWorkflowService.BackupSubdirectory,
 		ILogSink? log = null);
 
@@ -35,14 +35,14 @@ public interface ISavegameWorkflowService
 		string srcPath,
 		string outDir,
 		bool isX3rw,
-		SaveEdition? edition = null,
+		SaveEditionEnum? edition = null,
 		ILogSink? log = null);
 
 	int ProcessDirectSavePaths(
 		IReadOnlyList<string> paths,
 		string? gameDir = null,
-		IReadOnlyDictionary<SaveEdition, EditionInfo>? editions = null,
+		IReadOnlyDictionary<SaveEditionEnum, EditionInfo>? editions = null,
 		bool showDialog = false,
-		Action<string, FeedbackLevel>? dialogCallback = null,
+		Action<string, FeedbackLevelEnum>? dialogCallback = null,
 		ILogSink? log = null);
 }

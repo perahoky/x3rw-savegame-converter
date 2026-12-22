@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using PeraSource.X3RW.SavegameConverter.Common.Logging;
@@ -22,89 +22,18 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 		ISavegameRepairService repairService,
 		IGameDiscoveryService discoveryService)
 	{
-		this.converterService = converterService ?? throw new ArgumentNullException(nameof(converterService));
-		this.repairService = repairService ?? throw new ArgumentNullException(nameof(repairService));
-		this.discoveryService = discoveryService ?? throw new ArgumentNullException(nameof(discoveryService));
-	}
+		ArgumentNullException.ThrowIfNull(converterService);
+		ArgumentNullException.ThrowIfNull(repairService);
+		ArgumentNullException.ThrowIfNull(discoveryService);
 
-	private static string CreateTempSavePath(string targetDir, string prefix) =>
-		Path.Combine(targetDir, $"{prefix}{Guid.NewGuid():N}.sav.tmp");
-
-	private void WriteConvertedSave(
-		string srcPath,
-		string finalPath,
-		SaveEdition edition,
-		EditionInfo info,
-		bool alsoRepair,
-		ILogSink log)
-	{
-		var absFinal = Path.GetFullPath(finalPath);
-		var targetDir = Path.GetDirectoryName(absFinal) ?? ".";
-		Directory.CreateDirectory(targetDir);
-
-		var tmpConv = CreateTempSavePath(targetDir, ".x3conv_");
-		var tmpFinal = tmpConv;
-		string? tmpRep = null;
-		try
-		{
-			this.converterService.ConvertSave(srcPath, tmpConv, info.BaseObject, info.TargetObject, checkOnly: false, edition: edition, log: log);
-			if (alsoRepair)
-			{
-				log.WriteLine("[POST] Running conservative GC & FL blackmarket repair on converted save ...");
-				tmpRep = CreateTempSavePath(targetDir, ".x3rep_");
-				this.repairService.RepairSave(tmpConv, tmpRep, runGc: true, fixBlackmarket: true, checkOnly: false, log: log);
-				tmpFinal = tmpRep;
-			}
-
-			File.Move(tmpFinal, absFinal, overwrite: true);
-			log.WriteLine($"[DONE] Saved converted file to: {absFinal}");
-		}
-		finally
-		{
-			TryDeleteFile(tmpConv);
-			TryDeleteFile(tmpRep);
-		}
-	}
-
-	private void WriteRepairedSave(
-		string srcPath,
-		string finalPath,
-		bool fixTexts,
-		SaveEdition? edition,
-		ILogSink log)
-	{
-		var absFinal = Path.GetFullPath(finalPath);
-		var targetDir = Path.GetDirectoryName(absFinal) ?? ".";
-		Directory.CreateDirectory(targetDir);
-
-		var tmp1 = CreateTempSavePath(targetDir, ".x3rep_");
-		string? tmp2 = null;
-		try
-		{
-			var srcForRepair = srcPath;
-			if (fixTexts)
-			{
-				tmp2 = CreateTempSavePath(targetDir, ".x3txt_");
-				if (this.converterService.FixX3rwTexts(srcPath, tmp2, edition: edition, checkOnly: false, log: log))
-				{
-					srcForRepair = tmp2;
-				}
-			}
-
-			this.repairService.RepairSave(srcForRepair, tmp1, runGc: true, fixBlackmarket: true, checkOnly: false, log: log);
-			File.Move(tmp1, absFinal, overwrite: true);
-			log.WriteLine($"[DONE] Saved repaired file to: {absFinal}");
-		}
-		finally
-		{
-			TryDeleteFile(tmp1);
-			TryDeleteFile(tmp2);
-		}
+		this.converterService = converterService;
+		this.repairService = repairService;
+		this.discoveryService = discoveryService;
 	}
 
 	public string ConvertSaveInPlace(
 		string path,
-		SaveEdition edition,
+		SaveEditionEnum edition,
 		EditionInfo info,
 		bool alsoRepair = true,
 		string backupSubdir = BackupSubdirectory,
@@ -122,7 +51,7 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 	public string ConvertSaveToCopy(
 		string srcPath,
 		string outDir,
-		SaveEdition edition,
+		SaveEditionEnum edition,
 		EditionInfo info,
 		bool alsoRepair = true,
 		ILogSink? log = null)
@@ -137,7 +66,7 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 	public string RepairSaveInPlace(
 		string path,
 		bool isX3rw,
-		SaveEdition? edition = null,
+		SaveEditionEnum? edition = null,
 		string backupSubdir = BackupSubdirectory,
 		ILogSink? log = null)
 	{
@@ -154,7 +83,7 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 		string srcPath,
 		string outDir,
 		bool isX3rw,
-		SaveEdition? edition = null,
+		SaveEditionEnum? edition = null,
 		ILogSink? log = null)
 	{
 		log ??= NullLogSink.Instance;
@@ -170,13 +99,13 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 	public int ProcessDirectSavePaths(
 		IReadOnlyList<string> paths,
 		string? gameDir = null,
-		IReadOnlyDictionary<SaveEdition, EditionInfo>? editions = null,
+		IReadOnlyDictionary<SaveEditionEnum, EditionInfo>? editions = null,
 		bool showDialog = false,
-		Action<string, FeedbackLevel>? dialogCallback = null,
+		Action<string, FeedbackLevelEnum>? dialogCallback = null,
 		ILogSink? log = null)
 	{
 		log ??= showDialog ? NullLogSink.Instance : ConsoleLogSink.Instance;
-		IReadOnlyDictionary<SaveEdition, EditionInfo> resolvedEditions;
+		IReadOnlyDictionary<SaveEditionEnum, EditionInfo> resolvedEditions;
 		if (editions is not null)
 		{
 			resolvedEditions = editions;
@@ -186,7 +115,7 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 			var detectedGameDir = gameDir ?? this.discoveryService.GuessGameDir();
 			resolvedEditions = !string.IsNullOrWhiteSpace(detectedGameDir)
 				? this.discoveryService.InspectGameDir(detectedGameDir)
-				: new Dictionary<SaveEdition, EditionInfo>();
+				: new Dictionary<SaveEditionEnum, EditionInfo>();
 		}
 
 		var okLines = new List<string>();
@@ -222,12 +151,12 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 					var bak = this.RepairSaveInPlace(absPath, isX3rw: true, edition: ed, log: log);
 					okLines.Add($"{row.Name}: Native x3rw-compatible ({ed.ToLabel()} via PTCH) — repaired/cleaned + text-fix 9500 (backup: {Path.GetFileName(bak)})");
 				}
-				else if (row.Kind == SaveKind.X3rw)
+				else if (row.Kind == SaveKindEnum.X3rw)
 				{
 					var bak = this.RepairSaveInPlace(absPath, isX3rw: true, log: log);
 					okLines.Add($"{row.Name}: Repaired/cleaned + text-fix 9500 (backup: {Path.GetFileName(bak)})");
 				}
-				else if (row.Kind == SaveKind.Error)
+				else if (row.Kind == SaveKindEnum.Error)
 				{
 					errLines.Add($"{row.Name}: {row.Status}");
 				}
@@ -274,6 +203,7 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 			{
 				summaryParts.Add($"[OK] {line}");
 			}
+
 			summaryParts.Add($"\nVerified backups are stored in '{BackupSubdirectory}\\' inside each save folder.");
 		}
 
@@ -290,8 +220,8 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 		if (showDialog && dialogCallback is not null)
 		{
 			var level = failCount == 0
-				? FeedbackLevel.Info
-				: okCount == 0 ? FeedbackLevel.Error : FeedbackLevel.Warning;
+				? FeedbackLevelEnum.Info
+				: okCount == 0 ? FeedbackLevelEnum.Error : FeedbackLevelEnum.Warning;
 			dialogCallback(summary, level);
 		}
 		else
@@ -325,6 +255,81 @@ public sealed class SavegameWorkflowService : ISavegameWorkflowService
 		}
 		catch (UnauthorizedAccessException)
 		{
+		}
+	}
+
+	private static string CreateTempSavePath(string targetDir, string prefix) =>
+		Path.Combine(targetDir, $"{prefix}{Guid.NewGuid():N}.sav.tmp");
+
+	private void WriteConvertedSave(
+		string srcPath,
+		string finalPath,
+		SaveEditionEnum edition,
+		EditionInfo info,
+		bool alsoRepair,
+		ILogSink log)
+	{
+		var absFinal = Path.GetFullPath(finalPath);
+		var targetDir = Path.GetDirectoryName(absFinal) ?? ".";
+		Directory.CreateDirectory(targetDir);
+
+		var tmpConv = CreateTempSavePath(targetDir, ".x3conv_");
+		var tmpFinal = tmpConv;
+		string? tmpRep = null;
+		try
+		{
+			this.converterService.ConvertSave(srcPath, tmpConv, info.BaseObject, info.TargetObject, checkOnly: false, edition: edition, log: log);
+			if (alsoRepair)
+			{
+				log.WriteLine("[POST] Running conservative GC & FL blackmarket repair on converted save ...");
+				tmpRep = CreateTempSavePath(targetDir, ".x3rep_");
+				this.repairService.RepairSave(tmpConv, tmpRep, runGc: true, fixBlackmarket: true, checkOnly: false, log: log);
+				tmpFinal = tmpRep;
+			}
+
+			File.Move(tmpFinal, absFinal, overwrite: true);
+			log.WriteLine($"[DONE] Saved converted file to: {absFinal}");
+		}
+		finally
+		{
+			TryDeleteFile(tmpConv);
+			TryDeleteFile(tmpRep);
+		}
+	}
+
+	private void WriteRepairedSave(
+		string srcPath,
+		string finalPath,
+		bool fixTexts,
+		SaveEditionEnum? edition,
+		ILogSink log)
+	{
+		var absFinal = Path.GetFullPath(finalPath);
+		var targetDir = Path.GetDirectoryName(absFinal) ?? ".";
+		Directory.CreateDirectory(targetDir);
+
+		var tmp1 = CreateTempSavePath(targetDir, ".x3rep_");
+		string? tmp2 = null;
+		try
+		{
+			var srcForRepair = srcPath;
+			if (fixTexts)
+			{
+				tmp2 = CreateTempSavePath(targetDir, ".x3txt_");
+				if (this.converterService.FixX3rwTexts(srcPath, tmp2, edition: edition, checkOnly: false, log: log))
+				{
+					srcForRepair = tmp2;
+				}
+			}
+
+			this.repairService.RepairSave(srcForRepair, tmp1, runGc: true, fixBlackmarket: true, checkOnly: false, log: log);
+			File.Move(tmp1, absFinal, overwrite: true);
+			log.WriteLine($"[DONE] Saved repaired file to: {absFinal}");
+		}
+		finally
+		{
+			TryDeleteFile(tmp1);
+			TryDeleteFile(tmp2);
 		}
 	}
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -13,17 +13,6 @@ internal static partial class WindowsNativeInterop
 	private const uint MbIconWarning = 0x00000030;
 	private const uint MbIconError = 0x00000010;
 
-	[LibraryImport("kernel32.dll", SetLastError = true)]
-	[return: MarshalAs(UnmanagedType.Bool)]
-	private static partial bool AttachConsole(uint dwProcessId);
-
-	[LibraryImport("kernel32.dll", SetLastError = true)]
-	[return: MarshalAs(UnmanagedType.Bool)]
-	private static partial bool SetConsoleOutputCP(uint wCodePageID);
-
-	[LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
-	private static partial int MessageBoxW(nint hWnd, string lpText, string lpCaption, uint uType);
-
 	public static bool AttachParentConsoleIfNeeded()
 	{
 		if (!OperatingSystem.IsWindows())
@@ -33,11 +22,11 @@ internal static partial class WindowsNativeInterop
 
 		if (!Console.IsOutputRedirected && !Console.IsErrorRedirected)
 		{
-			if (AttachConsole(AttachParentProcess))
+			if (NativeMethods.AttachConsole(AttachParentProcess))
 			{
 				try
 				{
-					_ = SetConsoleOutputCP(65001);
+					_ = NativeMethods.SetConsoleOutputCP(65001);
 					var utf8 = new UTF8Encoding(false);
 					var outWriter = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true };
 					var errWriter = new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true };
@@ -48,6 +37,7 @@ internal static partial class WindowsNativeInterop
 				{
 					// Ignore if standard handles cannot be reopened
 				}
+
 				return true;
 			}
 
@@ -57,7 +47,7 @@ internal static partial class WindowsNativeInterop
 		return true;
 	}
 
-	public static void ShowMessageBox(string title, string message, FeedbackLevel level)
+	public static void ShowMessageBox(string title, string message, FeedbackLevelEnum level)
 	{
 		if (!OperatingSystem.IsWindows())
 		{
@@ -67,11 +57,11 @@ internal static partial class WindowsNativeInterop
 
 		var flags = level switch
 		{
-			FeedbackLevel.Error => MbIconError,
-			FeedbackLevel.Warning => MbIconWarning,
+			FeedbackLevelEnum.Error => MbIconError,
+			FeedbackLevelEnum.Warning => MbIconWarning,
 			_ => MbIconInformation,
 		};
 
-		_ = MessageBoxW(0, message, title, flags);
+		_ = NativeMethods.MessageBoxW(0, message, title, flags);
 	}
 }

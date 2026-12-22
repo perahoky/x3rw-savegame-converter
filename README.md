@@ -9,11 +9,20 @@ Convert your existing **X3: Farnham's Legacy (1.3 + Community Patch)** or **X3: 
 - ModDB: https://www.moddb.com/mods/x3-engine-rewrite
 - Reddit: https://www.reddit.com/r/X3TC/s/TYkQdumuc3
 
+The whole project is completely AI generated using gemini 4 neon.
+I don't have the time or energy to write it manually.
+
 > **Transparency & Testing Notes**
 > - These tools were AI-generated using GitHub Copilot Desktop App (`gemini-4-neon`) and verified against the decompiled savegame serializers of both stock `X3FL.exe` and `X3FL_x3.exe`.
 > - Tested end-to-end with modded **X3: Farnham's Legacy** savegames; **X3: Albion Prelude** passed dry-run validation (`--check`) on real saves against x3rw `2026-12-14` (`1807700000`).
 > - **X3: Terran Conflict (`tc_mod`)**: Stock X3TC 3.4 (build `1510657421`) is already natively supported by x3rw via `tc_mod`'s built-in `PTCH` table — no conversion is required, and this tool detects TC saves as natively compatible while supporting in-place leak cleanup/repair and `t/9500.xml` text-page fixes.
 > - If you run into an issue, please open an issue with your installed mods and affected `.sav` file.
+
+
+## If your savegame fails, either:
+
+- Create an issue with the savegame attached, deliver error messages.
+- Fix the issues with your own agent and submit a pull request.
 
 ---
 
@@ -23,8 +32,8 @@ Everything runs through a single standalone executable — **`X3RW-Savegame-Tool
 
 ### Option A: Graphical Interface (Recommended)
 
-1. Open the [**Releases**](../../releases) page on the right and download **`X3RW-Savegame-Tool.exe`**.
-2. **Double-click `X3RW-Savegame-Tool.exe`**.
+1. Open the [**Releases**](../../releases) page on the right, choose and download a **`X3RW-Savegame-Tool.zip`**.
+2. Extract the ZIP file and **double-click `X3RW-Savegame-Tool.exe`**.
    - *(Windows SmartScreen may show "Windows protected your PC" because the `.exe` is unsigned — click **More info → Run anyway**, or build it yourself / run from source below.)*
 3. Check the two auto-detected folders:
    - **Game folder:** Your `X3 Terran Conflict` folder (Steam & GOG libraries on all drives are detected automatically; click **Browse...** if needed).

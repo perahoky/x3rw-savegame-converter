@@ -5,20 +5,9 @@ using PeraSource.X3RWSavegameConverter.Logic.Binary;
 
 namespace PeraSource.X3RWSavegameConverter.Logic.Kc;
 
-public readonly record struct PtchEntry(uint BuildId, IReadOnlyList<(uint OldPc, uint NewPc)> Pairs);
-
 public sealed class KcObj
 {
 	private readonly Dictionary<uint, string> strCache = [];
-
-	public uint Version { get; }
-	public uint Build { get; }
-	public byte[] Code { get; } = [];
-	public IReadOnlyList<KcClass> Classes { get; }
-	public IReadOnlyList<KcRow4> Symb { get; }
-	public IReadOnlyList<KcRow4> Vars { get; }
-	public byte[] Strings { get; } = [0];
-	public IReadOnlyList<PtchEntry> Ptch { get; }
 
 	public KcObj(ReadOnlySpan<byte> raw)
 	{
@@ -54,81 +43,89 @@ public sealed class KcObj
 					this.Strings = body.ToArray();
 					break;
 				case "SYMB":
-				{
-					var pos = 0;
-					var count = BigEndianBinary.ReadU32(body, pos);
-					pos += 4;
-					for (uint i = 0; i < count; i++)
 					{
-						symb.Add(ReadRow(body, ref pos));
+						var pos = 0;
+						var count = BigEndianBinary.ReadU32(body, pos);
+						pos += 4;
+						for (uint i = 0; i < count; i++)
+						{
+							symb.Add(ReadRow(body, ref pos));
+						}
+
+						break;
 					}
-					break;
-				}
+
 				case "VARS":
-				{
-					var pos = 0;
-					var count = BigEndianBinary.ReadU32(body, pos);
-					pos += 4;
-					for (uint i = 0; i < count; i++)
 					{
-						vars.Add(ReadRow(body, ref pos));
+						var pos = 0;
+						var count = BigEndianBinary.ReadU32(body, pos);
+						pos += 4;
+						for (uint i = 0; i < count; i++)
+						{
+							vars.Add(ReadRow(body, ref pos));
+						}
+
+						break;
 					}
-					break;
-				}
+
 				case "CLAS":
-				{
-					var pos = 0;
-					var count = BigEndianBinary.ReadU32(body, pos);
-					pos += 4;
-					for (uint i = 0; i < count; i++)
 					{
-						var cid = BigEndianBinary.ReadU32(body, pos);
-						var parent = BigEndianBinary.ReadU32(body, pos + 4);
-						var stamp = BigEndianBinary.ReadU32(body, pos + 8);
-						pos += 12;
-
-						var mCount = BigEndianBinary.ReadU32(body, pos);
+						var pos = 0;
+						var count = BigEndianBinary.ReadU32(body, pos);
 						pos += 4;
-						var methods = new List<KcRow4>(checked((int)mCount));
-						for (uint m = 0; m < mCount; m++)
+						for (uint i = 0; i < count; i++)
 						{
-							methods.Add(ReadRow(body, ref pos));
+							var cid = BigEndianBinary.ReadU32(body, pos);
+							var parent = BigEndianBinary.ReadU32(body, pos + 4);
+							var stamp = BigEndianBinary.ReadU32(body, pos + 8);
+							pos += 12;
+
+							var mCount = BigEndianBinary.ReadU32(body, pos);
+							pos += 4;
+							var methods = new List<KcRow4>(checked((int)mCount));
+							for (uint m = 0; m < mCount; m++)
+							{
+								methods.Add(ReadRow(body, ref pos));
+							}
+
+							var fCount = BigEndianBinary.ReadU32(body, pos);
+							pos += 4;
+							var fields = new List<KcRow4>(checked((int)fCount));
+							for (uint f = 0; f < fCount; f++)
+							{
+								fields.Add(ReadRow(body, ref pos));
+							}
+
+							classes.Add(new KcClass(cid, parent, stamp, methods, fields));
 						}
 
-						var fCount = BigEndianBinary.ReadU32(body, pos);
-						pos += 4;
-						var fields = new List<KcRow4>(checked((int)fCount));
-						for (uint f = 0; f < fCount; f++)
-						{
-							fields.Add(ReadRow(body, ref pos));
-						}
-
-						classes.Add(new KcClass(cid, parent, stamp, methods, fields));
+						break;
 					}
-					break;
-				}
+
 				case "PTCH":
-				{
-					var pos = 0;
-					var count = BigEndianBinary.ReadU32(body, pos);
-					pos += 4;
-					for (uint i = 0; i < count; i++)
 					{
-						var buildId = BigEndianBinary.ReadU32(body, pos);
-						var pairCount = BigEndianBinary.ReadU32(body, pos + 4);
-						pos += 8;
-						var pairs = new List<(uint, uint)>(checked((int)pairCount));
-						for (uint k = 0; k < pairCount; k++)
+						var pos = 0;
+						var count = BigEndianBinary.ReadU32(body, pos);
+						pos += 4;
+						for (uint i = 0; i < count; i++)
 						{
-							var oldPc = BigEndianBinary.ReadU32(body, pos);
-							var newPc = BigEndianBinary.ReadU32(body, pos + 4);
+							var buildId = BigEndianBinary.ReadU32(body, pos);
+							var pairCount = BigEndianBinary.ReadU32(body, pos + 4);
 							pos += 8;
-							pairs.Add((oldPc, newPc));
+							var pairs = new List<(uint, uint)>(checked((int)pairCount));
+							for (uint k = 0; k < pairCount; k++)
+							{
+								var oldPc = BigEndianBinary.ReadU32(body, pos);
+								var newPc = BigEndianBinary.ReadU32(body, pos + 4);
+								pos += 8;
+								pairs.Add((oldPc, newPc));
+							}
+
+							ptch.Add(new PtchEntry(buildId, pairs));
 						}
-						ptch.Add(new PtchEntry(buildId, pairs));
+
+						break;
 					}
-					break;
-				}
 			}
 
 			p += 8 + size;
@@ -139,6 +136,22 @@ public sealed class KcObj
 		this.Vars = vars;
 		this.Ptch = ptch;
 	}
+
+	public uint Version { get; }
+
+	public uint Build { get; }
+
+	public byte[] Code { get; } = [];
+
+	public IReadOnlyList<KcClass> Classes { get; }
+
+	public IReadOnlyList<KcRow4> Symb { get; }
+
+	public IReadOnlyList<KcRow4> Vars { get; }
+
+	public byte[] Strings { get; } = [0];
+
+	public IReadOnlyList<PtchEntry> Ptch { get; }
 
 	public string GetString(uint offset)
 	{

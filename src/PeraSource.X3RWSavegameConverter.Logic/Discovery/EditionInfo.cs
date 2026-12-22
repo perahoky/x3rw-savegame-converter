@@ -4,7 +4,7 @@ using PeraSource.X3RWSavegameConverter.Logic.Kc;
 namespace PeraSource.X3RWSavegameConverter.Logic.Discovery;
 
 public sealed record EditionInfo(
-	SaveEdition Edition,
+	SaveEditionEnum Edition,
 	string BaseSource,
 	KcObj BaseObject,
 	string TargetSource,

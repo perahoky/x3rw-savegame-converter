@@ -1,12 +1,35 @@
 <Project>
 	<PropertyGroup>
+		<Version>1.0.1</Version>
 		<TargetFramework>net10.0</TargetFramework>
 		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<WarningsAsErrors>true</WarningsAsErrors>
+		<CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+		<IsPackable>false</IsPackable>
 	</PropertyGroup>
 	<PropertyGroup>
+		<RepositoryDir>$(MSBuildThisFileDirectory)\..\</RepositoryDir>
+
 		<UseArtifactsOutput>true</UseArtifactsOutput>
-		<ArtifactsPath>$(MSBuildThisFileDirectory)\..\Builds</ArtifactsPath>
+		<ArtifactsPath>$(RepositoryDir)\Builds</ArtifactsPath>
 	</PropertyGroup>
+	<PropertyGroup>
+		<!-- Erzwingt einheitliche Code-Style-Prüfungen auch beim Build (CI/CD) -->
+		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<NoWarn>SA0001;</NoWarn>
+	</PropertyGroup>
+	<ItemGroup>
+		<!-- Bindet StyleCop.Analyzers automatisch in jedes Projekt ein -->
+		<PackageReference Include="StyleCop.Analyzers">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+	<ItemGroup>
+		<!-- Verknüpft die zentrale stylecop.json mit jedem Projekt -->
+		<AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" Link="stylecop.json" />
+		<!--<AdditionalFiles Include="$(MSBuildThisFileDirectory).editorconfig" Link=".editorconfig" />-->
+	</ItemGroup>
 </Project>

@@ -4,15 +4,12 @@
 		<OutputType>WinExe</OutputType>
 		<AssemblyName>X3RW-Savegame-Tool</AssemblyName>
 		<Title>X3 Engine Rewrite - Savegame Converter</Title>
-		<Version>1.0.0</Version>
 		<ApplicationIcon>..\PeraSource.X3RWSavegameConverter\Assets\app-icon.ico</ApplicationIcon>
 		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<PublishAot>true</PublishAot>
-		<TrimMode>link</TrimMode>
-		<CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
 	</PropertyGroup>
 
 	<ItemGroup>

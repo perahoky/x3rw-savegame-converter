@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -45,7 +45,7 @@ public sealed class AvaloniaUiInteractionService : IUiInteractionService
 		return result[0].TryGetLocalPath();
 	}
 
-	public async Task ShowMessageAsync(string title, string message, FeedbackLevel level = FeedbackLevel.Info)
+	public async Task ShowMessageAsync(string title, string message, FeedbackLevelEnum level = FeedbackLevelEnum.Info)
 	{
 		var vm = new MessageDialogViewModel(
 			title,

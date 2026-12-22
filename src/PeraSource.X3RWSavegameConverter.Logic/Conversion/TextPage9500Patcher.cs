@@ -9,20 +9,6 @@ using PeraSource.X3RWSavegameConverter.Logic.Kc;
 
 namespace PeraSource.X3RWSavegameConverter.Logic.Conversion;
 
-public sealed record StrgScanResult(
-	uint Count,
-	int EndPos,
-	HashSet<uint> ExistingStrIds,
-	Dictionary<uint, string> PathHints);
-
-public sealed record TextPage9500Patch(
-	int RecordStart,
-	int RecordEnd,
-	byte[] NewG2Record,
-	byte[] NewStrgRecord,
-	string TextPath,
-	uint NewStringId);
-
 public static class TextPage9500Patcher
 {
 	public static StrgScanResult ScanStrgSection(ReadOnlySpan<byte> data, int strgPos)
@@ -50,6 +36,7 @@ public static class TextPage9500Patcher
 					pathHints[sid] = Encoding.ASCII.GetString(rawStr);
 				}
 			}
+
 			p += 8 + slen + 1;
 		}
 
@@ -63,7 +50,7 @@ public static class TextPage9500Patcher
 		uint? g2Tid,
 		IReadOnlyDictionary<uint, string> pathHints,
 		IdAllocator strAlloc,
-		SaveEdition? edition = null)
+		SaveEditionEnum? edition = null)
 	{
 		if (g2Tid is null)
 		{
@@ -147,6 +134,7 @@ public static class TextPage9500Patcher
 			{
 				return null;
 			}
+
 			inferredPrefix = edition.Value.GetTextPathPrefix();
 		}
 
@@ -182,7 +170,7 @@ public static class TextPage9500Patcher
 	public static bool FixX3rwTexts(
 		string inPath,
 		string? outPath,
-		SaveEdition? edition = null,
+		SaveEditionEnum? edition = null,
 		bool checkOnly = false,
 		ILogSink? log = null)
 	{
@@ -195,11 +183,13 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Not an XSA3 savegame.");
 		}
+
 		p += 4;
 		for (var i = 0; i < 3; i++)
 		{
 			p += 4 + checked((int)BigEndianBinary.ReadU32(data, p));
 		}
+
 		var saveBuild = BigEndianBinary.ReadU32(data, p);
 		p += 16;
 
@@ -207,23 +197,27 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Missing SYSB chunk.");
 		}
+
 		p += 28;
 		if (!BigEndianBinary.HasTag(data, p, "TIME"u8))
 		{
 			throw new InvalidDataException("Missing TIME chunk.");
 		}
+
 		p += 4;
 		p += 4 + (checked((int)BigEndianBinary.ReadU32(data, p)) * 20);
 		if (!BigEndianBinary.HasTag(data, p, "STOR"u8))
 		{
 			throw new InvalidDataException("Missing STOR chunk.");
 		}
+
 		p += 4;
 		var sver = BigEndianBinary.ReadU32(data, p);
 		if (sver != 4)
 		{
 			throw new InvalidDataException($"Unsupported STOR save version {sver} (expected 4).");
 		}
+
 		p += 4;
 		p += 4 + checked((int)BigEndianBinary.ReadU32(data, p));
 		var storBuild = BigEndianBinary.ReadU32(data, p);
@@ -231,6 +225,7 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException($"Header build {saveBuild} != STOR build {storBuild}.");
 		}
+
 		p += 4;
 
 		var countersPos = p;
@@ -239,6 +234,7 @@ public static class TextPage9500Patcher
 		{
 			counters[i] = BigEndianBinary.ReadU32(data, p + (i * 4));
 		}
+
 		p += 20;
 
 		var strgPos = p;
@@ -250,6 +246,7 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Missing ARRA#1 section.");
 		}
+
 		var nArr1 = BigEndianBinary.ReadU32(data, p + 4);
 		p += 8;
 		var arrLens = new Dictionary<uint, int>(checked((int)nArr1));
@@ -265,6 +262,7 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Missing TABL#1 section.");
 		}
+
 		var nTab1 = BigEndianBinary.ReadU32(data, p + 4);
 		p += 8 + (checked((int)nTab1) * 4);
 
@@ -272,6 +270,7 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Missing INST#1 section.");
 		}
+
 		var nInst1 = BigEndianBinary.ReadU32(data, p + 4);
 		p += 8 + (checked((int)nInst1) * 4);
 
@@ -280,11 +279,13 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Missing ARRA#2 section.");
 		}
+
 		var nArr2 = BigEndianBinary.ReadU32(data, p + 4);
 		if (nArr2 != nArr1)
 		{
 			throw new InvalidDataException($"ARRA count mismatch: {nArr1} vs {nArr2}");
 		}
+
 		p += 8;
 		for (uint i = 0; i < nArr2; i++)
 		{
@@ -298,11 +299,13 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Missing TABL#2 section.");
 		}
+
 		var nTab2 = BigEndianBinary.ReadU32(data, tabl2Pos + 4);
 		if (nTab2 != nTab1)
 		{
 			throw new InvalidDataException($"TABL count mismatch: {nTab1} vs {nTab2}");
 		}
+
 		p = tabl2Pos + 8;
 		for (uint i = 0; i < nTab2; i++)
 		{
@@ -316,6 +319,7 @@ public static class TextPage9500Patcher
 		{
 			throw new InvalidDataException("Missing OBJE section.");
 		}
+
 		var nStat = BigEndianBinary.ReadU32(data, objePos + 4);
 		var op = objePos + 8;
 		uint? g2Tid = null;
@@ -353,6 +357,7 @@ public static class TextPage9500Patcher
 			{
 				BigEndianBinary.WriteGzipAllBytes(outPath, data);
 			}
+
 			return false;
 		}
 
@@ -379,6 +384,7 @@ public static class TextPage9500Patcher
 		{
 			BigEndianBinary.WriteU32(fullOut, countersPos + (i * 4), counters[i]);
 		}
+
 		BigEndianBinary.WriteU32(fullOut, strgPos + 4, strgScan.Count + 1u);
 		Buffer.BlockCopy(patch.NewStrgRecord, 0, fullOut, arra1Pos, patch.NewStrgRecord.Length);
 
